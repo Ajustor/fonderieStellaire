@@ -50,6 +50,7 @@ struct SaveFile {
     golden_caught: u32,
     black_caught: u32,
     crunches: u32,
+    crunches_total: u32,
     dark_matter_spent: u32,
     lab: Vec<String>,
     lab_paused: Vec<String>,
@@ -90,6 +91,7 @@ struct SaveFile {
     daily_day: u64,
     daily_best: f64,
     daily_rewarded: bool,
+    daily_wins: u32,
     awakening_left: f64,
     awakened: bool,
 }
@@ -126,6 +128,7 @@ impl From<&SaveData> for SaveFile {
             golden_caught: d.golden_caught,
             black_caught: d.black_caught,
             crunches: d.crunches,
+            crunches_total: d.crunches_total,
             dark_matter_spent: d.dark_matter_spent,
             lab: d.lab.clone(),
             lab_paused: d.lab_paused.clone(),
@@ -166,6 +169,7 @@ impl From<&SaveData> for SaveFile {
             daily_day: d.daily_day,
             daily_best: d.daily_best,
             daily_rewarded: d.daily_rewarded,
+            daily_wins: d.daily_wins,
             awakening_left: d.awakening_left,
             awakened: d.awakened,
         }
@@ -204,6 +208,7 @@ impl From<SaveFile> for SaveData {
             golden_caught: f.golden_caught,
             black_caught: f.black_caught,
             crunches: f.crunches,
+            crunches_total: f.crunches_total,
             dark_matter_spent: f.dark_matter_spent,
             lab: f.lab,
             lab_paused: f.lab_paused,
@@ -244,6 +249,7 @@ impl From<SaveFile> for SaveData {
             daily_day: f.daily_day,
             daily_best: f.daily_best,
             daily_rewarded: f.daily_rewarded,
+            daily_wins: f.daily_wins,
             awakening_left: f.awakening_left,
             awakened: f.awakened,
         }

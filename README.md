@@ -225,7 +225,7 @@ Majuscules et minuscules sont acceptées.
   (fragments, Atelier, Constellations, Défis) repart de zéro contre de la
   *matière noire* : production ×2, ×4, ×8… et +25 % de fragments par Crunch.
 - **Laboratoire** (`L`, dès le premier Big Crunch) : la matière noire finance des
-  recherches qui durent un temps réel (de 1 h à 12 h), une à la fois, même jeu
+  recherches qui durent un temps réel (de 30 min à 12 h), une à la fois, même jeu
   fermé : automatismes (Supernova, Constellations, comètes, Big Crunch, Big
   Bang), conservation au Big Crunch, bonus de puissance, et l'**Horloge du
   vide** qui raccourcit de 30 % toutes les attentes en temps réel.
@@ -251,7 +251,7 @@ Majuscules et minuscules sont acceptées.
   jeu, aux conséquences parfois risquées.
 - **Convergence** : carte complète et 16 reliques réunies, 24 h de temps réel
   pour terminer l'Acte III.
-- **Succès** : 51 succès, **+1 %** de production chacun.
+- **Succès** : 81 succès, **+1 %** de production chacun.
 - **Progression** : le pourcentage dans l'en-tête et l'écran `I` indiquent où tu
   en es (générateurs, succès, Atelier, poussière avant le prochain fragment),
   avec le **détail de la production** : chaque multiplicateur et le total.

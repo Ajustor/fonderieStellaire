@@ -54,6 +54,7 @@ pub struct SaveData {
     pub black_caught: u32,
     /// Big Crunch déclenchés (matière noire).
     pub crunches: u32,
+    pub crunches_total: u32,
     pub dark_matter_spent: u32,
     /// Recherches terminées et automatismes en pause (clés texte).
     pub lab: Vec<String>,
@@ -110,6 +111,7 @@ pub struct SaveData {
     pub daily_day: u64,
     pub daily_best: f64,
     pub daily_rewarded: bool,
+    pub daily_wins: u32,
     /// Éveil du Cosmos : secondes restantes (0 : aucun), achevé.
     pub awakening_left: f64,
     pub awakened: bool,
@@ -181,6 +183,7 @@ impl SaveData {
             golden_caught: state.golden_caught,
             black_caught: state.black_caught,
             crunches: state.crunches,
+            crunches_total: state.crunches_total,
             dark_matter_spent: state.dark_matter_spent,
             lab: catalog
                 .lab
@@ -285,6 +288,7 @@ impl SaveData {
             daily_day: state.daily_day,
             daily_best: state.daily_best,
             daily_rewarded: state.daily_rewarded,
+            daily_wins: state.daily_wins,
             awakening_left: state.awakening.unwrap_or(0.0),
             awakened: state.awakened,
         }
@@ -356,6 +360,10 @@ impl SaveData {
         }
         s.run_started = self.run_started.min(self.play_time);
         s.big_bangs = self.big_bangs;
+        // Sauvegardes d'avant le compteur cumulé : 15 Big Crunch par Big Bang.
+        s.crunches_total = self
+            .crunches_total
+            .max(self.crunches + self.big_bangs * domain::catalog::balance::BIGBANG_CRUNCHES);
         s.particles = self.particles;
         s.particles_spent = self.particles_spent;
         s.forged.resize(catalog.generators.len(), false);
@@ -430,6 +438,7 @@ impl SaveData {
         s.daily_day = self.daily_day;
         s.daily_best = self.daily_best;
         s.daily_rewarded = self.daily_rewarded;
+        s.daily_wins = self.daily_wins;
         s.awakening = (self.awakening_left > 0.0).then_some(self.awakening_left);
         s.awakened = self.awakened;
         s.exotic_total = self.exotic_total;
@@ -530,5 +539,24 @@ mod tests {
         let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);
         assert_eq!(back.attractor_build, None);
         assert_eq!(SaveData::default().to_state(&c).attractor_build, None);
+    }
+
+    #[test]
+    fn lifetime_counters_survive_and_old_saves_get_an_estimate() {
+        let c = Catalog::standard();
+        let mut st = GameState::new(&c);
+        st.crunches = 4;
+        st.crunches_total = 300;
+        st.daily_wins = 6;
+        let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);
+        assert_eq!(back.crunches_total, 300);
+        assert_eq!(back.daily_wins, 6);
+        // Sauvegarde d'avant le compteur cumulé : 2 Big Bang et 4 Big Crunch.
+        let old = SaveData {
+            crunches: 4,
+            big_bangs: 2,
+            ..SaveData::default()
+        };
+        assert_eq!(old.to_state(&c).crunches_total, 34);
     }
 }

@@ -69,6 +69,14 @@ pub enum AchievementCondition {
     CoreBuilt,
     /// Éveil du Cosmos achevé (fin de l'Acte IV).
     Awakened,
+    /// Une relique au moins de cette rareté (0 commune … 3 légendaire).
+    RelicRarity(u8),
+    /// Éclats obtenus (doublons de reliques).
+    Shards(u32),
+    /// Matière exotique gagnée au total.
+    ExoticTotal(f64),
+    /// Défis du jour terminés (récompense touchée).
+    DailyWins(u32),
 }
 
 /// Données nécessaires pour évaluer une condition de succès.
@@ -102,6 +110,11 @@ pub struct AchievementContext<'a> {
     pub structures: usize,
     pub core_built: bool,
     pub awakened: bool,
+    /// Meilleure rareté de relique possédée (`None` : aucune relique).
+    pub best_relic_rarity: Option<u8>,
+    pub shards: u32,
+    pub exotic_total: f64,
+    pub daily_wins: u32,
 }
 
 impl AchievementCondition {
@@ -144,6 +157,10 @@ impl AchievementCondition {
             AchievementCondition::Structures(n) => ctx.structures >= n,
             AchievementCondition::CoreBuilt => ctx.core_built,
             AchievementCondition::Awakened => ctx.awakened,
+            AchievementCondition::RelicRarity(r) => ctx.best_relic_rarity.is_some_and(|b| b >= r),
+            AchievementCondition::Shards(n) => ctx.shards >= n,
+            AchievementCondition::ExoticTotal(v) => ctx.exotic_total >= v,
+            AchievementCondition::DailyWins(n) => ctx.daily_wins >= n,
         }
     }
 }
@@ -192,6 +209,10 @@ mod tests {
             structures: 0,
             core_built: false,
             awakened: false,
+            best_relic_rarity: None,
+            shards: 0,
+            exotic_total: 0.0,
+            daily_wins: 0,
         }
     }
 
@@ -222,5 +243,26 @@ mod tests {
         assert!(!AchievementCondition::CometsCaught(10).is_met(&c));
         assert!(AchievementCondition::Supernovas(1).is_met(&c));
         assert!(AchievementCondition::Production(1e6).is_met(&c));
+    }
+
+    #[test]
+    fn late_game_conditions() {
+        let mut c = ctx(&[]);
+        assert!(
+            !AchievementCondition::RelicRarity(0).is_met(&c),
+            "aucune relique"
+        );
+        c.best_relic_rarity = Some(2);
+        assert!(AchievementCondition::RelicRarity(2).is_met(&c));
+        assert!(!AchievementCondition::RelicRarity(3).is_met(&c));
+        c.shards = 10;
+        c.exotic_total = 500.0;
+        c.daily_wins = 7;
+        assert!(AchievementCondition::Shards(10).is_met(&c));
+        assert!(!AchievementCondition::Shards(11).is_met(&c));
+        assert!(AchievementCondition::ExoticTotal(500.0).is_met(&c));
+        assert!(!AchievementCondition::ExoticTotal(501.0).is_met(&c));
+        assert!(AchievementCondition::DailyWins(7).is_met(&c));
+        assert!(!AchievementCondition::DailyWins(8).is_met(&c));
     }
 }

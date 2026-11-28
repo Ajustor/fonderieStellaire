@@ -98,6 +98,9 @@ pub struct GameState {
     pub black_caught: u32,
     /// Big Crunch déclenchés (matière noire).
     pub crunches: u32,
+    /// Big Crunch déclenchés depuis le début de la partie (le compteur
+    /// ci-dessus repart à zéro à chaque Big Bang).
+    pub crunches_total: u32,
     /// Matière noire dépensée au Laboratoire (le bonus reste calculé sur `crunches`).
     pub dark_matter_spent: u32,
     /// Recherches terminées, et automatismes mis en pause.
@@ -161,6 +164,8 @@ pub struct GameState {
     pub daily_day: u64,
     pub daily_best: f64,
     pub daily_rewarded: bool,
+    /// Défis du jour terminés au total (récompense touchée).
+    pub daily_wins: u32,
     /// Historique de la production (temps de jeu, log10 de la prod/s), un
     /// point tous les quarts d'heure, et record de production.
     pub history: Vec<(f64, f32)>,
@@ -205,6 +210,7 @@ impl GameState {
             golden_caught: 0,
             black_caught: 0,
             crunches: 0,
+            crunches_total: 0,
             dark_matter_spent: 0,
             lab: Vec::new(),
             lab_paused: Vec::new(),
@@ -245,6 +251,7 @@ impl GameState {
             daily_day: 0,
             daily_best: 0.0,
             daily_rewarded: false,
+            daily_wins: 0,
             history: Vec::new(),
             best_production: 0.0,
             milestones: [0.0; 6],
@@ -1318,6 +1325,7 @@ impl GameState {
             return;
         }
         self.crunches += 1;
+        self.crunches_total += 1;
         self.supernovas = 0;
         self.fragments = 0.0;
         self.fragments_spent = 0.0;
@@ -1861,6 +1869,7 @@ impl GameState {
             return 0.0;
         }
         self.daily_rewarded = true;
+        self.daily_wins += 1;
         let reward = crate::daily::reward_for(score);
         self.exotic += reward;
         self.exotic_total += reward;
@@ -2775,7 +2784,7 @@ impl GameState {
                 golden_comets: self.golden_caught,
                 black_comets: self.black_caught,
                 challenges_done: self.challenges_done.iter().filter(|&&d| d).count(),
-                crunches: self.crunches,
+                crunches: self.crunches_total,
                 lab_done: self.lab.iter().filter(|&&d| d).count(),
                 universe_keys: self.universe_keys.iter().filter(|&&k| k).count(),
                 big_bangs: self.big_bangs,
@@ -2792,6 +2801,10 @@ impl GameState {
                 structures: self.structures_built(),
                 core_built: self.structure_count(StructureKind::Core) > 0,
                 awakened: self.awakened,
+                best_relic_rarity: self.relics.iter().flatten().copied().max(),
+                shards: self.shards,
+                exotic_total: self.exotic_total,
+                daily_wins: self.daily_wins,
             };
             for a in &catalog.achievements {
                 if !self.has_achievement(a.id) && a.condition.is_met(&ctx) {
@@ -3534,9 +3547,9 @@ mod tests {
         ev.clear();
         s.start_research(&c, lab(&c, "lab_click"), &mut ev);
         assert!(matches!(ev[0], DomainEvent::PurchaseFailed { .. }));
-        // 3 h de recherche : pas finie après 2 h 59…
+        // 30 min de recherche : pas finie après 29 min 59…
         ev.clear();
-        s.tick(&c, 3.0 * 3600.0 - 1.0, 0.5, &mut ev);
+        s.tick(&c, 0.5 * 3600.0 - 1.0, 0.5, &mut ev);
         assert!(!s.lab_done(prod1));
         // … finie juste après, et la production double.
         s.tick(&c, 2.0, 0.5, &mut ev);
@@ -3977,7 +3990,7 @@ mod tests {
         let prod1 = lab(&c, "lab_prod1");
         s.start_research(&c, prod1, &mut ev);
         let (_, left) = s.research.unwrap();
-        assert!((left - 0.7 * 3.0 * h).abs() < 1e-6, "recherche : {left}");
+        assert!((left - 0.7 * 0.5 * h).abs() < 1e-6, "recherche : {left}");
         s.particles = 30;
         s.big_bangs = 1;
         s.build_attractor(&c, &mut ev);
@@ -4178,6 +4191,58 @@ mod tests {
         // Ranger libère un emplacement.
         s.toggle_relic(&c, RelicId(0), &mut ev);
         assert_eq!(s.equipped.len(), 2);
+    }
+
+    #[test]
+    fn daily_wins_count_once_per_day() {
+        let c = Catalog::standard();
+        let mut s = GameState::new(&c);
+        s.record_daily(10, 5.0);
+        s.record_daily(10, 9.0);
+        assert_eq!(s.daily_wins, 1, "un seul par jour");
+        s.record_daily(11, 1.0);
+        assert_eq!(s.daily_wins, 2);
+    }
+
+    #[test]
+    fn complete_laboratory_needs_every_research() {
+        let c = Catalog::standard();
+        let key = c.achievements.iter().find(|a| a.key == "laball").unwrap();
+        let mut s = GameState::new(&c);
+        s.lab.iter_mut().for_each(|d| *d = true);
+        s.lab[c.lab.len() - 1] = false;
+        let mut ev = Vec::new();
+        s.check_achievements(&c, &mut ev);
+        assert!(!s.has_achievement(key.id), "une recherche manque");
+        s.lab.iter_mut().for_each(|d| *d = true);
+        s.check_achievements(&c, &mut ev);
+        assert!(s.has_achievement(key.id));
+    }
+
+    #[test]
+    fn a_legendary_relic_unlocks_its_achievement() {
+        let c = Catalog::standard();
+        let epic = c
+            .achievements
+            .iter()
+            .find(|a| a.key == "relic_epic")
+            .unwrap()
+            .id;
+        let legend = c
+            .achievements
+            .iter()
+            .find(|a| a.key == "relic_legend")
+            .unwrap()
+            .id;
+        let mut s = GameState::new(&c);
+        s.relics[0] = Some(2);
+        let mut ev = Vec::new();
+        s.check_achievements(&c, &mut ev);
+        assert!(s.has_achievement(epic));
+        assert!(!s.has_achievement(legend));
+        s.relics[1] = Some(3);
+        s.check_achievements(&c, &mut ev);
+        assert!(s.has_achievement(legend));
     }
 
     #[test]

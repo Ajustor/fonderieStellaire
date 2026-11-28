@@ -730,14 +730,14 @@ fn v0_7_laboratory() {
     assert!(text.contains("Matière noire libre : 10 sur 10"));
     assert!(text.contains("AUTOMATISMES"));
     assert!(text.contains("Filet à comètes"));
-    assert!(text.contains("1 ✶ · 1h 00m"));
+    assert!(text.contains("1 ✶ · 30m"));
     let tall = render(&mut app, 100, 40);
     assert!(
         tall.contains("Densité II") && tall.contains("Big Bang automatique"),
         "toutes les recherches sont visibles sur un terminal assez haut :\n{tall}"
     );
 
-    // Lancer la première recherche (Filet à comètes, 1 h).
+    // Lancer la première recherche (Filet à comètes, 30 min).
     app.on_intent(Intent::Buy);
     app.update(0.033);
     let snap = app.snapshot();
@@ -757,7 +757,7 @@ fn v0_7_laboratory() {
     app.update(0.033);
     let text = render(&mut app, 100, 30);
     assert!(text.contains("✶ Filet à comètes"), "{text}");
-    // Une heure plus tard, c'est fait.
+    // Une demi-heure plus tard, c'est fait.
     app.update(3601.0);
     assert!(app.snapshot().lab[0].done || app.snapshot().lab.iter().any(|l| l.done));
 }

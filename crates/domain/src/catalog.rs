@@ -375,7 +375,7 @@ const HOLD_UPGRADE: (&str, f64, f64) = ("Récolte continue", 150.0, 300.0);
 
 /// Succès, du plus facile au plus difficile (ordre mesuré par le simulateur
 /// sur une partie à 3 h de jeu par jour).
-const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
+const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 81] = [
     (
         "first",
         "Premier pas",
@@ -497,6 +497,12 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         AchievementCondition::Supernovas(5),
     ),
     (
+        "nova10",
+        "Dix soleils",
+        "Déclencher 10 Supernovas",
+        AchievementCondition::Supernovas(10),
+    ),
+    (
         "challenge1",
         "Défi relevé",
         "Réussir un Défi",
@@ -551,6 +557,12 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         AchievementCondition::Crunches(1),
     ),
     (
+        "crunch3",
+        "Rebond",
+        "Déclencher 3 Big Crunch",
+        AchievementCondition::Crunches(3),
+    ),
+    (
         "challenge_all",
         "Maître des Défis",
         "Réussir tous les Défis",
@@ -567,6 +579,12 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         "Cycle éternel",
         "Déclencher 10 Big Crunch",
         AchievementCondition::Crunches(10),
+    ),
+    (
+        "crunch50",
+        "Marée cosmique",
+        "Déclencher 50 Big Crunch",
+        AchievementCondition::Crunches(50),
     ),
     (
         "multiverse1",
@@ -588,6 +606,12 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         "Premier chercheur",
         "Terminer une recherche au Laboratoire",
         AchievementCondition::LabResearch(1),
+    ),
+    (
+        "lab5",
+        "Chercheur assidu",
+        "Terminer 5 recherches au Laboratoire",
+        AchievementCondition::LabResearch(5),
     ),
     (
         "nova25",
@@ -614,10 +638,40 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         AchievementCondition::BigBangs(1),
     ),
     (
+        "crunch250",
+        "Respiration de l'univers",
+        "Déclencher 250 Big Crunch",
+        AchievementCondition::Crunches(250),
+    ),
+    (
+        "bang5",
+        "Créateur en série",
+        "Déclencher 5 Big Bang",
+        AchievementCondition::BigBangs(5),
+    ),
+    (
+        "bang10",
+        "Atelier de mondes",
+        "Déclencher 10 Big Bang",
+        AchievementCondition::BigBangs(10),
+    ),
+    (
+        "attractor1",
+        "Premier frémissement",
+        "Achever une étape du Grand Attracteur",
+        AchievementCondition::AttractorStages(1),
+    ),
+    (
+        "attractor6",
+        "Le vide se courbe",
+        "Achever 6 étapes du Grand Attracteur",
+        AchievementCondition::AttractorStages(6),
+    ),
+    (
         "laball",
         "Laboratoire complet",
         "Terminer toutes les recherches du Laboratoire",
-        AchievementCondition::LabResearch(12),
+        AchievementCondition::LabResearch(LAB.len()),
     ),
     (
         "forgeall",
@@ -644,16 +698,52 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         AchievementCondition::Relics(1),
     ),
     (
+        "exp10",
+        "Armateur",
+        "Lancer 10 expéditions",
+        AchievementCondition::Expeditions(10),
+    ),
+    (
+        "exp25",
+        "Flotte marchande",
+        "Lancer 25 expéditions",
+        AchievementCondition::Expeditions(25),
+    ),
+    (
         "event1",
         "Diplomate cosmique",
         "Répondre à un événement cosmique",
         AchievementCondition::CosmicEvents(1),
     ),
     (
+        "event5",
+        "Oreille attentive",
+        "Répondre à 5 événements cosmiques",
+        AchievementCondition::CosmicEvents(5),
+    ),
+    (
         "map10",
         "Cartographe",
         "Explorer 10 systèmes de la Carte stellaire",
         AchievementCondition::Explored(10),
+    ),
+    (
+        "relic8",
+        "Cabinet de curiosités",
+        "Réunir 8 reliques différentes",
+        AchievementCondition::Relics(8),
+    ),
+    (
+        "shard10",
+        "Poussière de reliques",
+        "Obtenir 10 Éclats",
+        AchievementCondition::Shards(10),
+    ),
+    (
+        "bang25",
+        "Démiurge",
+        "Déclencher 25 Big Bang",
+        AchievementCondition::BigBangs(25),
     ),
     (
         "mapall",
@@ -674,6 +764,24 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         AchievementCondition::CosmicEvents(10),
     ),
     (
+        "relic_epic",
+        "Pièce de musée",
+        "Posséder une relique épique",
+        AchievementCondition::RelicRarity(2),
+    ),
+    (
+        "exp50",
+        "Grande flotte",
+        "Lancer 50 expéditions",
+        AchievementCondition::Expeditions(50),
+    ),
+    (
+        "event25",
+        "Conseiller des étoiles",
+        "Répondre à 25 événements cosmiques",
+        AchievementCondition::CosmicEvents(25),
+    ),
+    (
         "relicall",
         "Musée du cosmos",
         "Réunir les 16 reliques",
@@ -692,16 +800,64 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 55] = [
         AchievementCondition::Structures(1),
     ),
     (
+        "exotic100",
+        "Alchimiste",
+        "Gagner 100 de matière exotique au total",
+        AchievementCondition::ExoticTotal(100.0),
+    ),
+    (
+        "mega5",
+        "Chantier ouvert",
+        "Bâtir 5 mégastructures",
+        AchievementCondition::Structures(5),
+    ),
+    (
+        "daily7",
+        "Fidèle au rendez-vous",
+        "Terminer 7 Défis du jour",
+        AchievementCondition::DailyWins(7),
+    ),
+    (
         "core",
         "Cœur battant",
         "Bâtir le Cœur stellaire",
         AchievementCondition::CoreBuilt,
     ),
     (
+        "mega10",
+        "Ville-étoile",
+        "Bâtir 10 mégastructures",
+        AchievementCondition::Structures(10),
+    ),
+    (
+        "relic_legend",
+        "Trésor légendaire",
+        "Posséder une relique légendaire",
+        AchievementCondition::RelicRarity(3),
+    ),
+    (
         "mega20",
         "Architecte des mondes",
         "Bâtir 20 mégastructures",
         AchievementCondition::Structures(20),
+    ),
+    (
+        "crunch1000",
+        "Battement éternel",
+        "Déclencher 1 000 Big Crunch",
+        AchievementCondition::Crunches(1_000),
+    ),
+    (
+        "bang80",
+        "Mille univers",
+        "Déclencher 80 Big Bang",
+        AchievementCondition::BigBangs(80),
+    ),
+    (
+        "exotic500",
+        "Forge de l'impossible",
+        "Gagner 500 de matière exotique au total",
+        AchievementCondition::ExoticTotal(500.0),
     ),
     (
         "awaken",
@@ -844,7 +1000,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Capture toute seule les comètes normales (les rares restent pour toi)",
         '●',
         1,
-        H,
+        0.5 * H,
         None,
         LabEffect::CometNet,
     ),
@@ -854,7 +1010,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "+5 % de la prod/s à chaque récolte manuelle",
         '•',
         1,
-        2.0 * H,
+        0.5 * H,
         None,
         LabEffect::Click(0.05),
     ),
@@ -864,7 +1020,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Dépense les fragments libres en Constellations, la moins chère d'abord",
         '★',
         1,
-        2.0 * H,
+        0.5 * H,
         None,
         LabEffect::AutoConstellations,
     ),
@@ -874,7 +1030,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Production ×2",
         '▲',
         1,
-        3.0 * H,
+        0.5 * H,
         None,
         LabEffect::Production(2.0),
     ),
@@ -884,7 +1040,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Déclenche la Supernova dès qu'elle double tes fragments (5 minimum)",
         '✦',
         2,
-        4.0 * H,
+        H,
         None,
         LabEffect::AutoSupernova,
     ),
@@ -894,7 +1050,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "+50 % de fragments à chaque Supernova",
         '◆',
         2,
-        6.0 * H,
+        H,
         None,
         LabEffect::Fragments(1.5),
     ),
@@ -904,7 +1060,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "L'Atelier stellaire est conservé après un Big Crunch",
         '◇',
         2,
-        6.0 * H,
+        H,
         None,
         LabEffect::KeepAtelier,
     ),
@@ -914,7 +1070,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Hors-ligne : production à 100 %, jusqu'à 48 h",
         '○',
         1,
-        6.0 * H,
+        0.5 * H,
         None,
         LabEffect::Offline {
             rate: 1.0,
@@ -927,7 +1083,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Les Défis réussis sont conservés après un Big Crunch",
         '◈',
         2,
-        8.0 * H,
+        H,
         None,
         LabEffect::KeepChallenges,
     ),
@@ -937,7 +1093,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Comètes dorées et noires deux fois plus fréquentes",
         '◎',
         2,
-        8.0 * H,
+        H,
         None,
         LabEffect::RareComets(2.0),
     ),
@@ -987,7 +1143,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
         "Toutes les attentes en temps réel −30 % : recherches, Grand Attracteur, expéditions, Convergence, Éveil",
         '∞',
         2,
-        4.0 * H,
+        H,
         None,
         LabEffect::WaitFactor(0.7),
     ),
@@ -1574,7 +1730,7 @@ mod tests {
         let cost: u32 = c.attractor.iter().map(|s| s.cost).sum();
         assert_eq!(cost, 23);
         assert!(c.upgrade_by_key("hold_0").is_some());
-        assert_eq!(c.achievements.len(), 55);
+        assert_eq!(c.achievements.len(), 81);
         assert_eq!(c.events.len(), 8);
         assert_eq!(c.relics.len(), 16);
         assert_eq!(c.universes.len(), 6);
@@ -1587,7 +1743,7 @@ mod tests {
         );
         assert_eq!(c.lab.len(), 15);
         let hours: f64 = c.lab.iter().map(|l| l.research_secs).sum::<f64>() / 3600.0;
-        assert_eq!(hours, 86.0, "≈ 3,5 jours de recherches");
+        assert_eq!(hours, 44.5, "≈ 2 jours de recherches");
         let cost: u32 = c.lab.iter().map(|l| l.cost).sum();
         assert_eq!(cost, 30);
         assert_eq!(c.challenges.len(), 5);
