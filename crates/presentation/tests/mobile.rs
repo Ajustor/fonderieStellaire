@@ -170,7 +170,7 @@ fn sub_tabs_render() {
         println!("{screen}");
         match i {
             1 => assert!(screen.contains("PROGRESSION")),
-            2 => assert!(screen.contains("★ 2/55") || screen.contains("2/55")),
+            2 => assert!(screen.contains("★ 2/81") || screen.contains("2/81")),
             4 => assert!(screen.contains("Général") && screen.contains("Exporter")),
             _ => {}
         }

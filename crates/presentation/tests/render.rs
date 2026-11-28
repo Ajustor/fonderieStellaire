@@ -730,14 +730,14 @@ fn v0_7_laboratory() {
     assert!(text.contains("Matière noire libre : 10 sur 10"));
     assert!(text.contains("AUTOMATISMES"));
     assert!(text.contains("Filet à comètes"));
-    assert!(text.contains("1 ✶ · 1h 00m"));
+    assert!(text.contains("1 ✶ · 30m"));
     let tall = render(&mut app, 100, 40);
     assert!(
         tall.contains("Densité II") && tall.contains("Big Bang automatique"),
         "toutes les recherches sont visibles sur un terminal assez haut :\n{tall}"
     );
 
-    // Lancer la première recherche (Filet à comètes, 1 h).
+    // Lancer la première recherche (Filet à comètes, 30 min).
     app.on_intent(Intent::Buy);
     app.update(0.033);
     let snap = app.snapshot();
@@ -757,7 +757,7 @@ fn v0_7_laboratory() {
     app.update(0.033);
     let text = render(&mut app, 100, 30);
     assert!(text.contains("✶ Filet à comètes"), "{text}");
-    // Une heure plus tard, c'est fait.
+    // Une demi-heure plus tard, c'est fait.
     app.update(3601.0);
     assert!(app.snapshot().lab[0].done || app.snapshot().lab.iter().any(|l| l.done));
 }
@@ -1192,6 +1192,36 @@ fn v0_11_relics_found_equipped_and_card() {
         || app.snapshot().shards > 0;
     if found {
         assert!(saw_card, "la carte de la relique s'affiche");
+    }
+}
+
+#[test]
+fn every_cosmic_event_fits_a_small_terminal() {
+    let c = domain::Catalog::standard();
+    for e in &c.events {
+        let mut save = advanced_save();
+        save.big_bangs = 1;
+        save.attractor = 7;
+        save.map_seed = 42;
+        save.converged = e.after_convergence;
+        save.pending_event = e.key.into();
+        save.pending_left = 1800.0;
+        let mut app = app_with(Some(save));
+        let mut t = 100.0;
+        app.set_time(t);
+        app.enter_game_now();
+        app.update(0.033);
+        app.on_intent(Intent::Event);
+        for _ in 0..45 {
+            t += 1.0 / 30.0;
+            app.set_time(t);
+            let _ = render(&mut app, 80, 24);
+        }
+        let text = render(&mut app, 80, 24);
+        assert!(text.contains(&e.title.to_uppercase()), "{}:\n{text}", e.key);
+        for ch in &e.choices {
+            assert!(text.contains(ch.label), "{} / {}:\n{text}", e.key, ch.label);
+        }
     }
 }
 

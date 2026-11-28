@@ -98,6 +98,9 @@ pub struct GameState {
     pub black_caught: u32,
     /// Big Crunch déclenchés (matière noire).
     pub crunches: u32,
+    /// Big Crunch déclenchés depuis le début de la partie (le compteur
+    /// ci-dessus repart à zéro à chaque Big Bang).
+    pub crunches_total: u32,
     /// Matière noire dépensée au Laboratoire (le bonus reste calculé sur `crunches`).
     pub dark_matter_spent: u32,
     /// Recherches terminées, et automatismes mis en pause.
@@ -140,6 +143,9 @@ pub struct GameState {
     pub pending_event: Option<(usize, f64)>,
     pub boosts: Vec<Boost>,
     pub events_resolved: u32,
+    /// Événements déjà tirés depuis le dernier tour complet : aucun ne
+    /// revient avant que tous les autres disponibles soient passés.
+    pub events_seen: Vec<bool>,
     /// Convergence : secondes restantes si elle est en cours, et achevée ou non.
     pub convergence: Option<f64>,
     pub converged: bool,
@@ -161,6 +167,8 @@ pub struct GameState {
     pub daily_day: u64,
     pub daily_best: f64,
     pub daily_rewarded: bool,
+    /// Défis du jour terminés au total (récompense touchée).
+    pub daily_wins: u32,
     /// Historique de la production (temps de jeu, log10 de la prod/s), un
     /// point tous les quarts d'heure, et record de production.
     pub history: Vec<(f64, f32)>,
@@ -205,6 +213,7 @@ impl GameState {
             golden_caught: 0,
             black_caught: 0,
             crunches: 0,
+            crunches_total: 0,
             dark_matter_spent: 0,
             lab: Vec::new(),
             lab_paused: Vec::new(),
@@ -233,6 +242,7 @@ impl GameState {
             pending_event: None,
             boosts: Vec::new(),
             events_resolved: 0,
+            events_seen: Vec::new(),
             convergence: None,
             converged: false,
             exotic: 0.0,
@@ -245,6 +255,7 @@ impl GameState {
             daily_day: 0,
             daily_best: 0.0,
             daily_rewarded: false,
+            daily_wins: 0,
             history: Vec::new(),
             best_production: 0.0,
             milestones: [0.0; 6],
@@ -266,6 +277,7 @@ impl GameState {
         self.owned.resize(catalog.generators.len(), 0);
         self.upgrades.resize(catalog.upgrades.len(), false);
         self.achievements.resize(catalog.achievements.len(), false);
+        self.events_seen.resize(catalog.events.len(), false);
         self.perks.resize(catalog.perks.len(), false);
         self.constellations.resize(catalog.constellations.len(), 0);
         self.challenges_done.resize(catalog.challenges.len(), false);
@@ -1318,6 +1330,7 @@ impl GameState {
             return;
         }
         self.crunches += 1;
+        self.crunches_total += 1;
         self.supernovas = 0;
         self.fragments = 0.0;
         self.fragments_spent = 0.0;
@@ -1696,12 +1709,38 @@ impl GameState {
         }
         self.event_timer -= dt;
         if self.event_timer <= 0.0 {
-            let event = ((roll * 7.31).fract() * catalog.events.len() as f64) as usize;
-            let event = event.min(catalog.events.len() - 1);
+            let event = self.draw_event(catalog, (roll * 7.31).fract());
             self.pending_event = Some((event, EVENT_EXPIRY));
             self.event_timer = next_event_delay((roll * 13.7).fract()).max(1.0);
             events.push(DomainEvent::CosmicEventStarted { event });
         }
+    }
+
+    /// Tire un événement parmi ceux disponibles (ceux de l'Acte IV après la
+    /// Convergence) et pas encore vus ; un tour complet remet le compte à zéro.
+    fn draw_event(&mut self, catalog: &Catalog, roll: f64) -> usize {
+        self.events_seen.resize(catalog.events.len(), false);
+        let open = |e: &&crate::cosmic::CosmicEventDef| !e.after_convergence || self.converged;
+        let mut fresh: Vec<usize> = catalog
+            .events
+            .iter()
+            .filter(open)
+            .filter(|e| !self.events_seen[e.index])
+            .map(|e| e.index)
+            .collect();
+        if fresh.is_empty() {
+            self.events_seen.iter_mut().for_each(|v| *v = false);
+            fresh = catalog
+                .events
+                .iter()
+                .filter(open)
+                .map(|e| e.index)
+                .collect();
+        }
+        let i = ((roll.clamp(0.0, 1.0) * fresh.len() as f64) as usize).min(fresh.len() - 1);
+        let event = fresh[i];
+        self.events_seen[event] = true;
+        event
     }
 
     /// Répond à l'événement en attente. `roll` décide d'un choix risqué.
@@ -1790,6 +1829,14 @@ impl GameState {
                 self.stardust.spend(amount);
                 relic(self, 5, events);
             }
+            EventEffect::Exotic { hours } => {
+                let rate = self
+                    .grid_effects()
+                    .exotic_per_hour
+                    .max(crate::cosmic::EXOTIC_EVENT_FLOOR);
+                self.exotic += rate * hours;
+                self.exotic_total += rate * hours;
+            }
         }
     }
 
@@ -1861,6 +1908,7 @@ impl GameState {
             return 0.0;
         }
         self.daily_rewarded = true;
+        self.daily_wins += 1;
         let reward = crate::daily::reward_for(score);
         self.exotic += reward;
         self.exotic_total += reward;
@@ -2775,7 +2823,7 @@ impl GameState {
                 golden_comets: self.golden_caught,
                 black_comets: self.black_caught,
                 challenges_done: self.challenges_done.iter().filter(|&&d| d).count(),
-                crunches: self.crunches,
+                crunches: self.crunches_total,
                 lab_done: self.lab.iter().filter(|&&d| d).count(),
                 universe_keys: self.universe_keys.iter().filter(|&&k| k).count(),
                 big_bangs: self.big_bangs,
@@ -2792,6 +2840,10 @@ impl GameState {
                 structures: self.structures_built(),
                 core_built: self.structure_count(StructureKind::Core) > 0,
                 awakened: self.awakened,
+                best_relic_rarity: self.relics.iter().flatten().copied().max(),
+                shards: self.shards,
+                exotic_total: self.exotic_total,
+                daily_wins: self.daily_wins,
             };
             for a in &catalog.achievements {
                 if !self.has_achievement(a.id) && a.condition.is_met(&ctx) {
@@ -3534,9 +3586,9 @@ mod tests {
         ev.clear();
         s.start_research(&c, lab(&c, "lab_click"), &mut ev);
         assert!(matches!(ev[0], DomainEvent::PurchaseFailed { .. }));
-        // 3 h de recherche : pas finie après 2 h 59…
+        // 30 min de recherche : pas finie après 29 min 59…
         ev.clear();
-        s.tick(&c, 3.0 * 3600.0 - 1.0, 0.5, &mut ev);
+        s.tick(&c, 0.5 * 3600.0 - 1.0, 0.5, &mut ev);
         assert!(!s.lab_done(prod1));
         // … finie juste après, et la production double.
         s.tick(&c, 2.0, 0.5, &mut ev);
@@ -3977,7 +4029,7 @@ mod tests {
         let prod1 = lab(&c, "lab_prod1");
         s.start_research(&c, prod1, &mut ev);
         let (_, left) = s.research.unwrap();
-        assert!((left - 0.7 * 3.0 * h).abs() < 1e-6, "recherche : {left}");
+        assert!((left - 0.7 * 0.5 * h).abs() < 1e-6, "recherche : {left}");
         s.particles = 30;
         s.big_bangs = 1;
         s.build_attractor(&c, &mut ev);
@@ -4178,6 +4230,97 @@ mod tests {
         // Ranger libère un emplacement.
         s.toggle_relic(&c, RelicId(0), &mut ev);
         assert_eq!(s.equipped.len(), 2);
+    }
+
+    #[test]
+    fn every_event_comes_once_before_any_repeat() {
+        let c = Catalog::standard();
+        let mut s = GameState::new(&c);
+        let act3 = c.events.iter().filter(|e| !e.after_convergence).count();
+        let mut drawn: Vec<usize> = (0..act3)
+            .map(|i| s.draw_event(&c, (i as f64 * 0.618).fract()))
+            .collect();
+        assert!(
+            drawn.iter().all(|&e| !c.events[e].after_convergence),
+            "pas d'Acte IV avant la Convergence"
+        );
+        drawn.sort_unstable();
+        drawn.dedup();
+        assert_eq!(drawn.len(), act3, "aucune répétition sur un tour");
+        // Tour suivant : tout redevient possible.
+        let next = s.draw_event(&c, 0.0);
+        assert!(!c.events[next].after_convergence);
+        // Après la Convergence, les événements de l'Acte IV arrivent.
+        let mut s = GameState::new(&c);
+        s.converged = true;
+        let mut drawn: Vec<usize> = (0..c.events.len())
+            .map(|i| s.draw_event(&c, (i as f64 * 0.618).fract()))
+            .collect();
+        drawn.sort_unstable();
+        drawn.dedup();
+        assert_eq!(drawn.len(), c.events.len());
+    }
+
+    #[test]
+    fn exotic_events_pay_even_without_a_grid() {
+        let c = Catalog::standard();
+        let mut s = GameState::new(&c);
+        let mut ev = Vec::new();
+        s.apply_event_effect(&c, EventEffect::Exotic { hours: 6.0 }, 0.5, &mut ev);
+        assert!((s.exotic - 6.0 * crate::cosmic::EXOTIC_EVENT_FLOOR).abs() < 1e-9);
+        assert_eq!(s.exotic_total, s.exotic);
+    }
+
+    #[test]
+    fn daily_wins_count_once_per_day() {
+        let c = Catalog::standard();
+        let mut s = GameState::new(&c);
+        s.record_daily(10, 5.0);
+        s.record_daily(10, 9.0);
+        assert_eq!(s.daily_wins, 1, "un seul par jour");
+        s.record_daily(11, 1.0);
+        assert_eq!(s.daily_wins, 2);
+    }
+
+    #[test]
+    fn complete_laboratory_needs_every_research() {
+        let c = Catalog::standard();
+        let key = c.achievements.iter().find(|a| a.key == "laball").unwrap();
+        let mut s = GameState::new(&c);
+        s.lab.iter_mut().for_each(|d| *d = true);
+        s.lab[c.lab.len() - 1] = false;
+        let mut ev = Vec::new();
+        s.check_achievements(&c, &mut ev);
+        assert!(!s.has_achievement(key.id), "une recherche manque");
+        s.lab.iter_mut().for_each(|d| *d = true);
+        s.check_achievements(&c, &mut ev);
+        assert!(s.has_achievement(key.id));
+    }
+
+    #[test]
+    fn a_legendary_relic_unlocks_its_achievement() {
+        let c = Catalog::standard();
+        let epic = c
+            .achievements
+            .iter()
+            .find(|a| a.key == "relic_epic")
+            .unwrap()
+            .id;
+        let legend = c
+            .achievements
+            .iter()
+            .find(|a| a.key == "relic_legend")
+            .unwrap()
+            .id;
+        let mut s = GameState::new(&c);
+        s.relics[0] = Some(2);
+        let mut ev = Vec::new();
+        s.check_achievements(&c, &mut ev);
+        assert!(s.has_achievement(epic));
+        assert!(!s.has_achievement(legend));
+        s.relics[1] = Some(3);
+        s.check_achievements(&c, &mut ev);
+        assert!(s.has_achievement(legend));
     }
 
     #[test]
