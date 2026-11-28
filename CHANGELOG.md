@@ -1,5 +1,30 @@
 # Journal des versions
 
+## v0.25.0 — Des succès jusqu'au bout, des événements renouvelés
+
+### Nouveautés
+- **26 nouveaux succès** (81 au total), répartis sur les actes II à IV :
+  Big Crunch cumulés (3, 50, 250, 1 000), Big Bang (5, 10, 25, 80),
+  10 Supernovas, étapes du Grand Attracteur, 5 recherches, expéditions
+  (10, 25, 50), reliques (8 différentes, une épique, une légendaire),
+  10 Éclats, événements (5, 25), mégastructures (5, 10), matière exotique
+  (100, 500) et 7 Défis du jour. À 2 h de jeu par jour, on ne passe plus
+  jamais plus de 2 jours sans nouveau succès (contre 8 auparavant).
+- **12 nouveaux événements cosmiques** (20 au total), dont 4 réservés à
+  l'Acte IV qui rapportent de la matière exotique.
+
+### Améliorations
+- **Événements** : aucun ne revient avant que tous les autres disponibles
+  soient passés.
+- **Laboratoire** : les recherches à 1 ✶ durent 30 min, celles à 2 ✶ 1 h.
+  Elles aident dès les premiers Big Crunch.
+
+### Corrections
+- **Laboratoire complet** demandait 12 recherches sur 15 : il les demande
+  maintenant toutes.
+- Les succès de Big Crunch comptent tous les Big Crunch de la partie, pas
+  seulement ceux depuis le dernier Big Bang.
+
 ## v0.24.0 — Moins de répétition, moins d'attente
 
 ### Nouveautés
