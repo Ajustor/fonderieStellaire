@@ -93,6 +93,8 @@ pub struct SaveData {
     pub pending_left: f64,
     pub boosts: Vec<(u8, f64, f64)>,
     pub events_resolved: u32,
+    /// Événements déjà tirés dans le tour en cours (clés).
+    pub events_seen: Vec<String>,
     /// Convergence : secondes restantes (0 : aucune), achevée.
     pub convergence_left: f64,
     pub converged: bool,
@@ -271,6 +273,12 @@ impl SaveData {
                 })
                 .collect(),
             events_resolved: state.events_resolved,
+            events_seen: catalog
+                .events
+                .iter()
+                .filter(|e| state.events_seen.get(e.index).copied().unwrap_or(false))
+                .map(|e| e.key.to_string())
+                .collect(),
             convergence_left: state.convergence.unwrap_or(0.0),
             converged: state.converged,
             auto_fleets: state.auto_fleets,
@@ -431,6 +439,11 @@ impl SaveData {
             })
             .collect();
         s.events_resolved = self.events_resolved;
+        s.events_seen = catalog
+            .events
+            .iter()
+            .map(|e| self.events_seen.iter().any(|k| k == e.key))
+            .collect();
         s.convergence = (self.convergence_left > 0.0).then_some(self.convergence_left);
         s.converged = self.converged;
         s.auto_fleets = self.auto_fleets;
@@ -551,6 +564,10 @@ mod tests {
         let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);
         assert_eq!(back.crunches_total, 300);
         assert_eq!(back.daily_wins, 6);
+        let mut st = GameState::new(&c);
+        st.events_seen[3] = true;
+        let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);
+        assert!(back.events_seen[3] && !back.events_seen[2]);
         // Sauvegarde d'avant le compteur cumulé : 2 Big Bang et 4 Big Crunch.
         let old = SaveData {
             crunches: 4,

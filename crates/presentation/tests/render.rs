@@ -1196,6 +1196,36 @@ fn v0_11_relics_found_equipped_and_card() {
 }
 
 #[test]
+fn every_cosmic_event_fits_a_small_terminal() {
+    let c = domain::Catalog::standard();
+    for e in &c.events {
+        let mut save = advanced_save();
+        save.big_bangs = 1;
+        save.attractor = 7;
+        save.map_seed = 42;
+        save.converged = e.after_convergence;
+        save.pending_event = e.key.into();
+        save.pending_left = 1800.0;
+        let mut app = app_with(Some(save));
+        let mut t = 100.0;
+        app.set_time(t);
+        app.enter_game_now();
+        app.update(0.033);
+        app.on_intent(Intent::Event);
+        for _ in 0..45 {
+            t += 1.0 / 30.0;
+            app.set_time(t);
+            let _ = render(&mut app, 80, 24);
+        }
+        let text = render(&mut app, 80, 24);
+        assert!(text.contains(&e.title.to_uppercase()), "{}:\n{text}", e.key);
+        for ch in &e.choices {
+            assert!(text.contains(ch.label), "{} / {}:\n{text}", e.key, ch.label);
+        }
+    }
+}
+
+#[test]
 fn v0_12_cosmic_event_and_convergence_ending() {
     // Un événement en attente : la fenêtre descend, on choisit, l'effet s'applique.
     let mut save = advanced_save();

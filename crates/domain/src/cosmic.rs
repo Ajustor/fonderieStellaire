@@ -32,7 +32,15 @@ pub enum EventEffect {
     LoseStardust(f64),
     /// Une part de la poussière contre une relique rare.
     BuyRelic(f64),
+    /// Des heures de matière exotique d'un coup (au moins
+    /// [`EXOTIC_EVENT_FLOOR`] par heure, même sans grille).
+    Exotic {
+        hours: f64,
+    },
 }
+
+/// Matière exotique par heure comptée au minimum par [`EventEffect::Exotic`].
+pub const EXOTIC_EVENT_FLOOR: f64 = 5.0;
 
 /// Un choix : son libellé, son effet, et s'il est risqué, sa chance de
 /// réussir et ce qui arrive sinon.
@@ -50,6 +58,8 @@ pub struct CosmicEventDef {
     pub title: &'static str,
     pub text: &'static str,
     pub choices: Vec<EventChoice>,
+    /// Réservé à l'Acte IV (après la Convergence).
+    pub after_convergence: bool,
 }
 
 /// Bonus temporaire en cours.
@@ -113,6 +123,7 @@ pub fn effect_text(e: EventEffect) -> String {
             "une relique contre {} % de ta poussière",
             (p * 100.0).round() as i64
         ),
+        EventEffect::Exotic { hours } => format!("{} de matière exotique d'un coup", h(hours)),
     }
 }
 
@@ -222,16 +233,158 @@ pub fn catalog() -> Vec<CosmicEventDef> {
                 ),
             ],
         ),
+        (
+            "rogue_planet",
+            "Une planète errante",
+            "Une planète sans étoile traverse ton système, glacée et gorgée de métaux.",
+            vec![
+                c(
+                    "La harponner",
+                    E::Stardust { hours: 4.0 },
+                    Some((0.7, E::LoseStardust(0.1))),
+                ),
+                c("L'étudier de loin", E::Fragments { factor: 1.5, hours: 2.0 }, None),
+            ],
+        ),
+        (
+            "dark_nebula",
+            "Une nébuleuse obscure",
+            "Un nuage noir avale la lumière des étoiles. Quelque chose brille en son cœur.",
+            vec![
+                c("La traverser", E::Relic { danger: 3 }, Some((0.5, E::Nothing))),
+                c("La contourner", E::Production { factor: 1.5, hours: 2.0 }, None),
+            ],
+        ),
+        (
+            "ancient_beacon",
+            "Une balise des Anciens",
+            "Un signal régulier, plus vieux que les étoiles, s'éveille au bord de la carte.",
+            vec![
+                c("Décoder le signal", E::Shard, None),
+                c("L'amplifier", E::FleetHaste(0.3), None),
+            ],
+        ),
+        (
+            "twin_stars",
+            "Des étoiles jumelles",
+            "Deux soleils dansent l'un autour de l'autre. La fonderie ne peut en nourrir qu'un.",
+            vec![
+                c("Nourrir la plus jeune", E::Fragments { factor: 2.0, hours: 3.0 }, None),
+                c("Nourrir la plus ancienne", E::Production { factor: 2.0, hours: 3.0 }, None),
+            ],
+        ),
+        (
+            "solar_wind",
+            "Vent solaire",
+            "Une rafale de particules balaie le système, assez forte pour pousser des vaisseaux.",
+            vec![
+                c("Déployer les voiles", E::FleetHaste(0.5), None),
+                c("Charger les batteries", E::Stardust { hours: 2.0 }, None),
+            ],
+        ),
+        (
+            "pilgrims",
+            "Des pèlerins stellaires",
+            "Une caravane demande à traverser ton système vers une étoile sacrée.",
+            vec![
+                c("Les accueillir", E::Relic { danger: 1 }, None),
+                c("Leur vendre des vivres", E::Stardust { hours: 3.0 }, None),
+            ],
+        ),
+        (
+            "collapsing_star",
+            "Une étoile s'effondre",
+            "Une géante s'écroule sur elle-même. Son cœur, un instant, est à portée.",
+            vec![
+                c(
+                    "Récolter son cœur",
+                    E::Fragments { factor: 4.0, hours: 1.0 },
+                    Some((0.6, E::Production { factor: 0.5, hours: 1.0 })),
+                ),
+                c("Évacuer la zone", E::Nothing, None),
+            ],
+        ),
+        (
+            "neighbour_echo",
+            "L'écho d'un univers voisin",
+            "À travers la paroi du multivers, une fonderie identique à la tienne t'appelle.",
+            vec![
+                c("Écouter", E::Production { factor: 3.0, hours: 0.5 }, None),
+                c("Répondre", E::Relic { danger: 5 }, Some((0.4, E::LoseStardust(0.2)))),
+            ],
+        ),
+    ];
+    let act4 = vec![
+        (
+            "exotic_rain",
+            "Pluie exotique",
+            "Des gouttes de matière impossible tombent sur la grille.",
+            vec![
+                c("Ouvrir la grille", E::Exotic { hours: 6.0 }, None),
+                c(
+                    "La convertir en poussière",
+                    E::Stardust { hours: 4.0 },
+                    None,
+                ),
+            ],
+        ),
+        (
+            "lost_builders",
+            "Les Bâtisseurs oubliés",
+            "Des plans de mégastructures dérivent, gravés sur une coque d'or.",
+            vec![
+                c(
+                    "Les étudier",
+                    E::Exotic { hours: 8.0 },
+                    Some((0.5, E::Nothing)),
+                ),
+                c("Les revendre", E::Shard, None),
+            ],
+        ),
+        (
+            "cosmos_shiver",
+            "Le Cosmos frémit",
+            "Pour la première fois, l'univers semble respirer au rythme de ta fonderie.",
+            vec![
+                c(
+                    "S'accorder à lui",
+                    E::Production {
+                        factor: 4.0,
+                        hours: 1.0,
+                    },
+                    None,
+                ),
+                c("L'écouter", E::Exotic { hours: 4.0 }, None),
+            ],
+        ),
+        (
+            "false_vacuum",
+            "Une bulle de faux vide",
+            "Une sphère où les lois de la physique sont autres grossit lentement.",
+            vec![
+                c(
+                    "La confiner",
+                    E::Exotic { hours: 6.0 },
+                    Some((0.7, E::LoseStardust(0.25))),
+                ),
+                c("La fuir", E::Nothing, None),
+            ],
+        ),
     ];
     defs.into_iter()
+        .map(|d| (d, false))
+        .chain(act4.into_iter().map(|d| (d, true)))
         .enumerate()
-        .map(|(index, (key, title, text, choices))| CosmicEventDef {
-            index,
-            key,
-            title,
-            text,
-            choices,
-        })
+        .map(
+            |(index, ((key, title, text, choices), after_convergence))| CosmicEventDef {
+                index,
+                key,
+                title,
+                text,
+                choices,
+                after_convergence,
+            },
+        )
         .collect()
 }
 
@@ -242,8 +395,18 @@ mod tests {
     #[test]
     fn catalog_and_texts() {
         let c = catalog();
-        assert_eq!(c.len(), 8);
+        assert_eq!(c.len(), 20);
+        assert_eq!(c.iter().filter(|e| e.after_convergence).count(), 4);
         assert!(c.iter().all(|e| (2..=3).contains(&e.choices.len())));
+        let mut keys: Vec<_> = c.iter().map(|e| e.key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), 20, "clés uniques");
+        assert!(c.iter().enumerate().all(|(i, e)| e.index == i));
+        assert_eq!(
+            effect_text(EventEffect::Exotic { hours: 6.0 }),
+            "6 h de matière exotique d'un coup"
+        );
         assert_eq!(
             effect_text(EventEffect::Production {
                 factor: 3.0,

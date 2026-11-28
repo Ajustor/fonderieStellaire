@@ -1731,7 +1731,7 @@ mod tests {
         assert_eq!(cost, 23);
         assert!(c.upgrade_by_key("hold_0").is_some());
         assert_eq!(c.achievements.len(), 81);
-        assert_eq!(c.events.len(), 8);
+        assert_eq!(c.events.len(), 20);
         assert_eq!(c.relics.len(), 16);
         assert_eq!(c.universes.len(), 6);
         assert_eq!(

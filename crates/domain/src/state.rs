@@ -143,6 +143,9 @@ pub struct GameState {
     pub pending_event: Option<(usize, f64)>,
     pub boosts: Vec<Boost>,
     pub events_resolved: u32,
+    /// Événements déjà tirés depuis le dernier tour complet : aucun ne
+    /// revient avant que tous les autres disponibles soient passés.
+    pub events_seen: Vec<bool>,
     /// Convergence : secondes restantes si elle est en cours, et achevée ou non.
     pub convergence: Option<f64>,
     pub converged: bool,
@@ -239,6 +242,7 @@ impl GameState {
             pending_event: None,
             boosts: Vec::new(),
             events_resolved: 0,
+            events_seen: Vec::new(),
             convergence: None,
             converged: false,
             exotic: 0.0,
@@ -273,6 +277,7 @@ impl GameState {
         self.owned.resize(catalog.generators.len(), 0);
         self.upgrades.resize(catalog.upgrades.len(), false);
         self.achievements.resize(catalog.achievements.len(), false);
+        self.events_seen.resize(catalog.events.len(), false);
         self.perks.resize(catalog.perks.len(), false);
         self.constellations.resize(catalog.constellations.len(), 0);
         self.challenges_done.resize(catalog.challenges.len(), false);
@@ -1704,12 +1709,38 @@ impl GameState {
         }
         self.event_timer -= dt;
         if self.event_timer <= 0.0 {
-            let event = ((roll * 7.31).fract() * catalog.events.len() as f64) as usize;
-            let event = event.min(catalog.events.len() - 1);
+            let event = self.draw_event(catalog, (roll * 7.31).fract());
             self.pending_event = Some((event, EVENT_EXPIRY));
             self.event_timer = next_event_delay((roll * 13.7).fract()).max(1.0);
             events.push(DomainEvent::CosmicEventStarted { event });
         }
+    }
+
+    /// Tire un événement parmi ceux disponibles (ceux de l'Acte IV après la
+    /// Convergence) et pas encore vus ; un tour complet remet le compte à zéro.
+    fn draw_event(&mut self, catalog: &Catalog, roll: f64) -> usize {
+        self.events_seen.resize(catalog.events.len(), false);
+        let open = |e: &&crate::cosmic::CosmicEventDef| !e.after_convergence || self.converged;
+        let mut fresh: Vec<usize> = catalog
+            .events
+            .iter()
+            .filter(open)
+            .filter(|e| !self.events_seen[e.index])
+            .map(|e| e.index)
+            .collect();
+        if fresh.is_empty() {
+            self.events_seen.iter_mut().for_each(|v| *v = false);
+            fresh = catalog
+                .events
+                .iter()
+                .filter(open)
+                .map(|e| e.index)
+                .collect();
+        }
+        let i = ((roll.clamp(0.0, 1.0) * fresh.len() as f64) as usize).min(fresh.len() - 1);
+        let event = fresh[i];
+        self.events_seen[event] = true;
+        event
     }
 
     /// Répond à l'événement en attente. `roll` décide d'un choix risqué.
@@ -1797,6 +1828,14 @@ impl GameState {
                 let amount = self.stardust.value() * p;
                 self.stardust.spend(amount);
                 relic(self, 5, events);
+            }
+            EventEffect::Exotic { hours } => {
+                let rate = self
+                    .grid_effects()
+                    .exotic_per_hour
+                    .max(crate::cosmic::EXOTIC_EVENT_FLOOR);
+                self.exotic += rate * hours;
+                self.exotic_total += rate * hours;
             }
         }
     }
@@ -4191,6 +4230,45 @@ mod tests {
         // Ranger libère un emplacement.
         s.toggle_relic(&c, RelicId(0), &mut ev);
         assert_eq!(s.equipped.len(), 2);
+    }
+
+    #[test]
+    fn every_event_comes_once_before_any_repeat() {
+        let c = Catalog::standard();
+        let mut s = GameState::new(&c);
+        let act3 = c.events.iter().filter(|e| !e.after_convergence).count();
+        let mut drawn: Vec<usize> = (0..act3)
+            .map(|i| s.draw_event(&c, (i as f64 * 0.618).fract()))
+            .collect();
+        assert!(
+            drawn.iter().all(|&e| !c.events[e].after_convergence),
+            "pas d'Acte IV avant la Convergence"
+        );
+        drawn.sort_unstable();
+        drawn.dedup();
+        assert_eq!(drawn.len(), act3, "aucune répétition sur un tour");
+        // Tour suivant : tout redevient possible.
+        let next = s.draw_event(&c, 0.0);
+        assert!(!c.events[next].after_convergence);
+        // Après la Convergence, les événements de l'Acte IV arrivent.
+        let mut s = GameState::new(&c);
+        s.converged = true;
+        let mut drawn: Vec<usize> = (0..c.events.len())
+            .map(|i| s.draw_event(&c, (i as f64 * 0.618).fract()))
+            .collect();
+        drawn.sort_unstable();
+        drawn.dedup();
+        assert_eq!(drawn.len(), c.events.len());
+    }
+
+    #[test]
+    fn exotic_events_pay_even_without_a_grid() {
+        let c = Catalog::standard();
+        let mut s = GameState::new(&c);
+        let mut ev = Vec::new();
+        s.apply_event_effect(&c, EventEffect::Exotic { hours: 6.0 }, 0.5, &mut ev);
+        assert!((s.exotic - 6.0 * crate::cosmic::EXOTIC_EVENT_FLOOR).abs() < 1e-9);
+        assert_eq!(s.exotic_total, s.exotic);
     }
 
     #[test]

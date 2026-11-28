@@ -244,7 +244,24 @@ fn no_text_is_cut_anywhere() {
         .collect();
     awake.awakening_left = 50_000.0;
     report.extend(audit("éveil", awake, &[Intent::Megastructures], 25));
-    for key in ["civ_signal", "plasma_storm", "merchant", "nearby_nova"] {
+    for key in [
+        "civ_signal",
+        "plasma_storm",
+        "merchant",
+        "nearby_nova",
+        "rogue_planet",
+        "dark_nebula",
+        "ancient_beacon",
+        "twin_stars",
+        "solar_wind",
+        "pilgrims",
+        "collapsing_star",
+        "neighbour_echo",
+        "exotic_rain",
+        "lost_builders",
+        "cosmos_shiver",
+        "false_vacuum",
+    ] {
         let mut ev = act3.clone();
         ev.map_seed = 42;
         ev.pending_event = key.into();
