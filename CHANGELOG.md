@@ -1,5 +1,15 @@
 # Journal des versions
 
+## v0.25.1 — Réglages gardés, écran dégagé
+
+### Améliorations
+- **Quantité d'achat** : le choix (×1, ×10, ×25, palier, max) est gardé
+  d'une session à l'autre, et l'achat automatique suit le même réglage.
+- **Mobile** : nouvelle option « Notifications » dans Options pour masquer
+  les annonces d'achats et de déblocages qui couvraient les boutons. Les
+  alertes utiles restent affichées : comètes, événements, refus,
+  synchronisation, mises à jour.
+
 ## v0.25.0 — Des succès jusqu'au bout, des événements renouvelés
 
 ### Nouveautés
