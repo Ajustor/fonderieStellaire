@@ -34,6 +34,8 @@ pub struct SaveData {
     pub reduced_effects: bool,
     /// Images par seconde choisies (0 : par défaut).
     pub frame_rate: u32,
+    /// Quantité d'achat choisie (0 ×1, 1 ×10, 2 ×25, 3 palier, 4 max).
+    pub buy_mode: u8,
     /// Sons coupés dans les options.
     pub sound_off: bool,
     /// Volume des sons en % (0 : par défaut).
@@ -154,6 +156,7 @@ impl SaveData {
             started_at: 0,
             reduced_effects,
             frame_rate: 0,
+            buy_mode: 0,
             sound_off: false,
             volume: 0,
             perks: catalog

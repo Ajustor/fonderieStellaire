@@ -107,6 +107,28 @@ pub enum BuyMode {
 }
 
 impl BuyMode {
+    /// Rang du mode, pour la sauvegarde.
+    pub fn index(self) -> u8 {
+        match self {
+            BuyMode::One => 0,
+            BuyMode::Ten => 1,
+            BuyMode::TwentyFive => 2,
+            BuyMode::NextMilestone => 3,
+            BuyMode::Max => 4,
+        }
+    }
+
+    /// Mode d'après son rang ; un rang inconnu redonne ×1.
+    pub fn from_index(i: u8) -> Self {
+        match i {
+            1 => BuyMode::Ten,
+            2 => BuyMode::TwentyFive,
+            3 => BuyMode::NextMilestone,
+            4 => BuyMode::Max,
+            _ => BuyMode::One,
+        }
+    }
+
     pub fn next(self) -> Self {
         match self {
             BuyMode::One => BuyMode::Ten,

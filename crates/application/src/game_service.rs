@@ -175,6 +175,8 @@ impl GameService {
             }
             LoadOutcome::Loaded(data) => {
                 self.state = data.to_state(&self.catalog);
+                self.buy_mode = BuyMode::from_index(data.buy_mode);
+                self.state.autobuy_mode = self.buy_mode;
                 self.reduced_effects = data.reduced_effects;
                 self.frame_rate = data.frame_rate;
                 self.sound_off = data.sound_off;
@@ -236,6 +238,7 @@ impl GameService {
             self.reduced_effects,
         );
         data.frame_rate = self.frame_rate;
+        data.buy_mode = self.buy_mode.index();
         data.sound_off = self.sound_off;
         data.volume = self.volume;
         data.color_mode = self.color_mode;
@@ -327,6 +330,7 @@ impl GameService {
             Command::BuyUpgrade(id) => self.state.buy_upgrade(&self.catalog, id, &mut ev),
             Command::CycleBuyMode => {
                 self.buy_mode = self.buy_mode.next();
+                self.state.autobuy_mode = self.buy_mode;
                 out.push(GameEvent::BuyModeChanged(self.buy_mode));
             }
             Command::CatchComet => {
@@ -979,6 +983,20 @@ mod tests {
         let snap = s.snapshot();
         assert_eq!(snap.generators[0].quantity, 10);
         assert!((snap.generators[0].cost - s.catalog().generators[0].cost_for(0, 10)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_buy_mode_is_remembered_across_restarts() {
+        let (repo, clock) = fixture();
+        let mut s = service(&repo, &clock, vec![0.5]);
+        s.load().unwrap();
+        s.handle(Command::CycleBuyMode);
+        s.handle(Command::CycleBuyMode);
+        s.save().unwrap();
+        let mut again = service(&repo, &clock, vec![0.5]);
+        again.load().unwrap();
+        assert_eq!(again.snapshot().buy_mode, BuyMode::TwentyFive);
+        assert_eq!(again.state().autobuy_mode, BuyMode::TwentyFive);
     }
 
     #[test]
