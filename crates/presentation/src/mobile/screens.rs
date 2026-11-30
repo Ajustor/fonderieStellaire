@@ -1668,7 +1668,7 @@ fn option_row(
 
 fn render_options(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {
     let snap = ctx.snap;
-    let rows: [(String, String, String, Rgb, Hit); 8] = [
+    let rows: [(String, String, String, Rgb, Hit); 9] = [
         (
             "Couleurs".into(),
             crate::fx::palette::mode_name(snap.color_mode).to_string(),
@@ -1712,6 +1712,21 @@ fn render_options(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {
             },
             theme::FOCUS,
             Hit::ToggleVibrations,
+        ),
+        (
+            "Notifications".into(),
+            if snap.quiet_toasts {
+                "achats et déblocages masqués (alertes gardées)".into()
+            } else {
+                "achats, déblocages et alertes".into()
+            },
+            if snap.quiet_toasts {
+                "Afficher".into()
+            } else {
+                "Masquer".into()
+            },
+            theme::FOCUS,
+            Hit::ToggleQuietToasts,
         ),
         (
             "Sons".into(),

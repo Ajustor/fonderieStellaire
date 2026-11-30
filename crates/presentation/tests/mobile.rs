@@ -888,3 +888,55 @@ fn progress_tab_details_every_production_multiplier() {
         "{screen}"
     );
 }
+
+/// Achète la première usine d'une partie neuve et renvoie l'écran juste après.
+fn first_purchase_screen(quiet: bool) -> String {
+    let save = SaveData {
+        version: application::SAVE_VERSION,
+        stardust: 1_000.0,
+        quiet_toasts: quiet,
+        ..SaveData::default()
+    };
+    let mut app = mobile_app(Some(save));
+    app.mobile_select_tab(Tab::Factories);
+    settle(&mut app, 44, 43);
+    let buy = find(
+        &app,
+        |h| matches!(h, Hit::BuyGenerator(g) if g.index() == 0),
+    )
+    .expect("bouton");
+    tap(&mut app, buy);
+    // Les succès sont vérifiés à intervalle régulier.
+    for _ in 0..8 {
+        app.update(0.25);
+    }
+    settle(&mut app, 44, 43)
+}
+
+#[test]
+fn purchase_and_unlock_notifications_can_be_hidden() {
+    let loud = first_purchase_screen(false);
+    assert!(loud.contains("Succès débloqué"), "{loud}");
+    let quiet = first_purchase_screen(true);
+    assert!(!quiet.contains("Succès débloqué"), "{quiet}");
+
+    // L'option se règle depuis l'écran Options.
+    let mut app = mobile_app(Some(advanced_save()));
+    app.mobile_select_tab(Tab::More);
+    settle(&mut app, 44, 43);
+    let options = find(&app, |h| *h == Hit::SubTab(3)).expect("Options");
+    tap(&mut app, options);
+    settle(&mut app, 44, 43);
+    let mut row = find(&app, |h| *h == Hit::ToggleQuietToasts);
+    for _ in 0..10 {
+        if row.is_some() {
+            break;
+        }
+        app.scroll_by(5);
+        settle(&mut app, 44, 43);
+        row = find(&app, |h| *h == Hit::ToggleQuietToasts);
+    }
+    tap(&mut app, row.expect("ligne Notifications"));
+    app.update(0.033);
+    assert!(app.snapshot().quiet_toasts);
+}

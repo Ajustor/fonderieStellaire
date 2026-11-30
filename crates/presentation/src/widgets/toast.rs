@@ -48,6 +48,9 @@ pub struct Toasts {
     items: Vec<Toast>,
     /// Mode mobile : les touches citées deviennent des indications tactiles.
     pub touch: bool,
+    /// Les annonces (achats, déblocages, succès…) ne s'affichent pas ; les
+    /// alertes et les explications, si.
+    pub quiet: bool,
 }
 
 impl Toasts {
@@ -72,6 +75,19 @@ impl Toasts {
             color,
             born: now,
         });
+    }
+
+    /// Annonce d'un achat ou d'un déblocage : ignorée en mode discret.
+    pub fn announce(
+        &mut self,
+        now: f64,
+        color: Rgb,
+        title: impl Into<String>,
+        body: impl Into<String>,
+    ) {
+        if !self.quiet {
+            self.push(now, color, title, body);
+        }
     }
 
     pub fn update(&mut self, now: f64) {

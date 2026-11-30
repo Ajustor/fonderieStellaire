@@ -241,6 +241,8 @@ pub struct GameSnapshot {
     /// Nombre de générateurs par échantillon de `history_mix`.
     pub history_mix_width: usize,
     pub reduced_effects: bool,
+    /// Annonces d'achats et de déblocages masquées (option mobile).
+    pub quiet_toasts: bool,
     /// Images par seconde (60, 30, 20 ou 15).
     pub frame_rate: u32,
     /// Sons activés dans les options.

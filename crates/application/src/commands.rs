@@ -13,6 +13,8 @@ pub enum Command {
     Supernova,
     Save,
     ToggleReducedEffects,
+    /// Masque ou réaffiche les annonces d'achats et de déblocages.
+    ToggleQuietToasts,
     /// Achète toutes les améliorations abordables.
     BuyAllUpgrades,
     /// Achat à l'Atelier stellaire.

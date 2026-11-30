@@ -32,6 +32,7 @@ pub enum GameEvent {
     Domain(DomainEvent),
     BuyModeChanged(BuyMode),
     ReducedEffectsChanged(bool),
+    QuietToastsChanged(bool),
     Saved {
         automatic: bool,
     },
@@ -83,6 +84,7 @@ pub struct GameService {
     state: GameState,
     buy_mode: BuyMode,
     reduced_effects: bool,
+    quiet_toasts: bool,
     /// Images par seconde choisies (0 : par défaut, 30).
     frame_rate: u32,
     sound_off: bool,
@@ -117,6 +119,7 @@ impl GameService {
             state,
             buy_mode: BuyMode::One,
             reduced_effects: false,
+            quiet_toasts: false,
             frame_rate: 0,
             sound_off: false,
             volume: 0,
@@ -166,6 +169,7 @@ impl GameService {
                 // est écrasée tout de suite par la nouvelle.
                 self.state = GameState::new(&self.catalog);
                 self.reduced_effects = data.reduced_effects;
+                self.quiet_toasts = data.quiet_toasts;
                 self.frame_rate = data.frame_rate;
                 self.sound_off = data.sound_off;
                 self.volume = data.volume.min(100);
@@ -178,6 +182,7 @@ impl GameService {
                 self.buy_mode = BuyMode::from_index(data.buy_mode);
                 self.state.autobuy_mode = self.buy_mode;
                 self.reduced_effects = data.reduced_effects;
+                self.quiet_toasts = data.quiet_toasts;
                 self.frame_rate = data.frame_rate;
                 self.sound_off = data.sound_off;
                 self.volume = data.volume.min(100);
@@ -238,6 +243,7 @@ impl GameService {
             self.reduced_effects,
         );
         data.frame_rate = self.frame_rate;
+        data.quiet_toasts = self.quiet_toasts;
         data.buy_mode = self.buy_mode.index();
         data.sound_off = self.sound_off;
         data.volume = self.volume;
@@ -414,6 +420,10 @@ impl GameService {
             Command::BuyConstellation(id) => {
                 self.state.buy_constellation(&self.catalog, id, &mut ev)
             }
+            Command::ToggleQuietToasts => {
+                self.quiet_toasts = !self.quiet_toasts;
+                out.push(GameEvent::QuietToastsChanged(self.quiet_toasts));
+            }
             Command::ToggleReducedEffects => {
                 self.reduced_effects = !self.reduced_effects;
                 out.push(GameEvent::ReducedEffectsChanged(self.reduced_effects));
@@ -532,6 +542,7 @@ impl GameService {
         snap.storm_remaining = st.comet.storm_remaining;
         snap.comet_progress = st.comet.progress();
         snap.reduced_effects = self.reduced_effects;
+        snap.quiet_toasts = self.quiet_toasts;
         snap.sound_on = !self.sound_off;
         snap.volume = self.volume();
         snap.frame_rate = if self.frame_rate == 0 {
@@ -997,6 +1008,20 @@ mod tests {
         again.load().unwrap();
         assert_eq!(again.snapshot().buy_mode, BuyMode::TwentyFive);
         assert_eq!(again.state().autobuy_mode, BuyMode::TwentyFive);
+    }
+
+    #[test]
+    fn quiet_notifications_are_remembered() {
+        let (repo, clock) = fixture();
+        let mut s = service(&repo, &clock, vec![0.5]);
+        s.load().unwrap();
+        assert!(!s.snapshot().quiet_toasts);
+        let ev = s.handle(Command::ToggleQuietToasts);
+        assert_eq!(ev, [GameEvent::QuietToastsChanged(true)]);
+        s.save().unwrap();
+        let mut again = service(&repo, &clock, vec![0.5]);
+        again.load().unwrap();
+        assert!(again.snapshot().quiet_toasts);
     }
 
     #[test]
