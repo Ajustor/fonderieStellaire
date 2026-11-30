@@ -109,6 +109,7 @@ pub enum Hit {
     DailyToggle,
     CloseAbsence,
     ToggleVibrations,
+    ToggleQuietToasts,
     ToggleSound,
     CycleVolume,
     /// Ferme la bulle d'aide en cours.

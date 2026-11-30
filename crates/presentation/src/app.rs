@@ -851,6 +851,8 @@ impl App {
         let dt = real_dt.clamp(0.0, 0.25);
         self.dt = dt;
         self.update_audio_power();
+        // Option mobile : les annonces masquent les boutons, on peut les taire.
+        self.toasts.quiet = self.mobile.is_some() && self.snap.quiet_toasts;
         let now = self.now;
         match self.screen {
             Screen::Title => {
@@ -2257,6 +2259,16 @@ impl App {
                 self.service.fill_snapshot(&mut self.snap);
                 self.play(crate::sound::Sfx::Buy);
             }
+            GameEvent::QuietToastsChanged(quiet) => {
+                self.toasts.quiet = quiet && self.mobile.is_some();
+                let msg = if quiet {
+                    "Achats et déblocages ne s'affichent plus à l'écran"
+                } else {
+                    "Achats et déblocages s'affichent à nouveau"
+                };
+                self.log(Kind::Info, msg);
+                self.toasts.push(now, theme::CYAN, "Notifications", msg);
+            }
             GameEvent::ReducedEffectsChanged(reduced) => {
                 self.vis.set_reduced(reduced);
                 let msg = if reduced {
@@ -2612,7 +2624,7 @@ impl App {
             DomainEvent::MilestoneReached { generator, count } => {
                 self.vis.fireworks(now);
                 let name = self.generator_plural(generator);
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::CYAN,
                     "◆ Palier atteint !",
@@ -2638,7 +2650,7 @@ impl App {
                     .map(|a| a.name)
                     .unwrap_or("?");
                 let pct = fmt::percent(ACHIEVEMENT_BONUS);
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     "★ Succès débloqué",
@@ -2725,7 +2737,7 @@ impl App {
                         multiplier,
                         duration,
                     } => {
-                        self.toasts.push(
+                        self.toasts.announce(
                             now,
                             theme::ORANGE,
                             "● Tempête solaire !",
@@ -2737,7 +2749,7 @@ impl App {
                         multiplier,
                         duration,
                     } => {
-                        self.toasts.push(
+                        self.toasts.announce(
                             now,
                             theme::GOLD,
                             "● Frénésie dorée !",
@@ -2749,7 +2761,7 @@ impl App {
                     }
                     CometReward::DarkShard { fragments } => {
                         let f = fmt::short(fragments);
-                        self.toasts.push(
+                        self.toasts.announce(
                             now,
                             theme::PINK,
                             "● Éclat d'ombre",
@@ -2762,7 +2774,7 @@ impl App {
                     }
                     CometReward::StarShower { amount } => {
                         let a = fmt::short(amount);
-                        self.toasts.push(
+                        self.toasts.announce(
                             now,
                             theme::PINK,
                             "● Pluie d'étoiles !",
@@ -2844,7 +2856,7 @@ impl App {
                 let total = def
                     .map(|d| shop::constellation_total(d.effect, level))
                     .unwrap_or_default();
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     format!("★ {name} · niveau {level}"),
@@ -2864,7 +2876,7 @@ impl App {
                     Kind::Supernova,
                     format!("✶ BIG CRUNCH n°{crunches} : production ×{prod} pour toujours"),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::PINK,
                     format!("✶ Big Crunch n°{crunches}"),
@@ -2889,7 +2901,7 @@ impl App {
                     Kind::Info,
                     format!("✶ Recherche lancée : {name} ({})", fmt::duration(secs)),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     Rgb(170, 90, 255),
                     format!("✶ Recherche : {name}"),
@@ -2899,7 +2911,7 @@ impl App {
             DomainEvent::LabResearchDone { node } => {
                 let name = self.lab_name(node);
                 self.log(Kind::Achievement, format!("✶ Recherche terminée : {name}"));
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     format!("✶ {name} : terminé !"),
@@ -2916,7 +2928,7 @@ impl App {
                 if self.snap.universes_unlocked || universe != domain::UniverseId::ORIGIN {
                     if let Some(def) = self.service.catalog().universe(universe) {
                         let color = theme::universe_color(universe.index());
-                        self.toasts.push(
+                        self.toasts.announce(
                             now,
                             color,
                             format!("{} Univers : {}", def.symbol, def.name),
@@ -2989,7 +3001,7 @@ impl App {
                     Kind::Achievement,
                     format!("{symbol} {name} forgé : il rejoint ta fonderie pour toujours"),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     color,
                     format!("{symbol} {name} forgé !"),
@@ -3018,7 +3030,7 @@ impl App {
                     Kind::Purchase,
                     format!("◇ Grand Attracteur : chantier « {name} » lancé"),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     crate::fx::Rgb(190, 110, 255),
                     format!("◇ Chantier : {name}"),
@@ -3036,7 +3048,7 @@ impl App {
                     Kind::Achievement,
                     format!("◆ Grand Attracteur : « {name} » achevé ({desc})"),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     format!("◆ {name} : achevé !"),
@@ -3078,7 +3090,7 @@ impl App {
                     .map(|s| (s.name.clone(), s.duration))
                     .unwrap_or_default();
                 self.log(Kind::Purchase, format!("▸ Flotte en route vers {name}"));
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     crate::fx::Rgb(120, 230, 255),
                     format!("▸ Cap sur {name}"),
@@ -3107,7 +3119,7 @@ impl App {
                     } else {
                         reward
                     };
-                    self.toasts.push(
+                    self.toasts.announce(
                         now,
                         starmap_widget::kind_color(kind),
                         format!("{} {name} exploré !", kind.symbol()),
@@ -3121,7 +3133,7 @@ impl App {
                         Kind::Error,
                         format!("▸ La flotte revient de {name} sans rien : le système résiste"),
                     );
-                    self.toasts.push(
+                    self.toasts.announce(
                         now,
                         theme::GREY,
                         format!("▸ Retour de {name}"),
@@ -3242,7 +3254,7 @@ impl App {
                     Kind::Achievement,
                     format!("✶ La Convergence commence : tous les secteurs se relient à la fonderie ({d})"),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     "✶ Convergence lancée",
@@ -3306,7 +3318,7 @@ impl App {
                     Kind::Achievement,
                     format!("✶ L'Éveil du Cosmos commence : la grille s'illumine ({d})"),
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     "✶ Éveil du Cosmos",
@@ -3352,7 +3364,7 @@ impl App {
                     Kind::Achievement,
                     "✶ Carte stellaire complète : toutes les routes sont ouvertes !",
                 );
-                self.toasts.push(
+                self.toasts.announce(
                     now,
                     theme::GOLD,
                     "✶ Atlas complet !",
