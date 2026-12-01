@@ -269,4 +269,11 @@ pub enum DomainEvent {
         seconds: f64,
         amount: f64,
     },
+    /// Automatismes joués pendant l'absence (résumé).
+    OfflineAutomation {
+        supernovas: u32,
+        crunches: u32,
+        big_bangs: u32,
+        purchases: u64,
+    },
 }
