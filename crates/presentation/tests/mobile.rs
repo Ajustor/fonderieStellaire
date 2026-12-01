@@ -964,3 +964,36 @@ fn milestone_fireworks_stay_off_the_factories_page() {
     assert!(app.snapshot().owned[0] >= 50, "palier atteint");
     assert_eq!(app.particle_count(), 0, "pas de gerbe hors de la Fonderie");
 }
+
+#[test]
+fn progress_shows_big_crunches_and_big_bangs() {
+    let mut save = advanced_save();
+    save.crunches = 10;
+    save.crunches_total = 10;
+    let mut app = mobile_app(Some(save));
+    app.mobile_select_tab(Tab::More);
+    settle(&mut app, 44, 43);
+    let r = find(&app, |h| *h == Hit::SubTab(1)).expect("Progrès");
+    tap(&mut app, r);
+    let screen = settle(&mut app, 44, 43);
+    assert!(screen.contains("Supernovas : 2"), "{screen}");
+    assert!(
+        screen.contains("Big Crunch : 10 (Big Bang à 15)"),
+        "{screen}"
+    );
+    assert!(screen.contains("Big Bang : 0"), "{screen}");
+}
+
+#[test]
+fn progress_shows_the_universe_key_goal() {
+    let mut save = advanced_save();
+    save.crunches = 11;
+    save.universe = "desert".into();
+    let mut app = mobile_app(Some(save));
+    app.mobile_select_tab(Tab::More);
+    settle(&mut app, 44, 43);
+    let r = find(&app, |h| *h == Hit::SubTab(1)).expect("Progrès");
+    tap(&mut app, r);
+    let screen = settle(&mut app, 44, 43);
+    assert!(screen.contains("Clé des sables : 2/25"), "{screen}");
+}

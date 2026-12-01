@@ -111,6 +111,30 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
         ),
         text,
     ));
+    if snap.crunches > 0 || snap.big_bangs > 0 {
+        let crunch = if snap.crunches >= snap.bigbang_needed {
+            format!("{} (Big Bang possible)", snap.crunches)
+        } else {
+            format!("{} (Big Bang à {})", snap.crunches, snap.bigbang_needed)
+        };
+        out.push((format!(" ✶ Big Crunch : {crunch}"), text));
+        out.push((format!(" ✷ Big Bang : {}", snap.big_bangs), text));
+    }
+    // Clé de l'univers en cours : Supernovas à faire avant le Big Crunch.
+    let key = ctx.catalog.universe(snap.universe).filter(|d| {
+        d.key_reward.is_some() && !snap.universes.iter().any(|u| u.id == d.id && u.key)
+    });
+    if let Some(def) = key {
+        out.push((
+            format!(
+                " ⚷ {} : {}/{} Supernovas dans cet univers, avant le prochain Big Crunch",
+                def.key_name,
+                snap.supernovas.min(def.key_goal),
+                def.key_goal
+            ),
+            text,
+        ));
+    }
     out.push((
         format!(
             " ★ Constellations : {} niv. · Temps de jeu : {}",
