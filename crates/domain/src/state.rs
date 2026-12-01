@@ -114,7 +114,7 @@ pub struct GameState {
     /// Big Crunch faits dans l'univers en cours depuis qu'on y est entré.
     pub universe_crunches: u32,
     /// Secondes avant la prochaine Supernova possible (univers qui les
-    /// espacent ; non sauvegardé).
+    /// espacent).
     pub nova_cooldown_left: f64,
     /// `play_time` du début du cycle (pour l'entropie).
     pub run_started: f64,
@@ -1260,6 +1260,7 @@ impl GameState {
         if !elapsed_secs.is_finite() || elapsed_secs <= 0.0 {
             return;
         }
+        self.nova_cooldown_left = (self.nova_cooldown_left - elapsed_secs).max(0.0);
         // Les recherches et le Grand Attracteur avancent en temps réel, même jeu fermé.
         self.advance_research(catalog, elapsed_secs, events);
         self.advance_attractor(catalog, elapsed_secs, events);
@@ -3668,7 +3669,7 @@ mod tests {
         s.lab[lab(&c, "lab_autobang").index()] = true;
         let gravity = universe(&c, "gravity");
         let goal = c.universe(gravity).unwrap().key_goal;
-        assert_eq!((goal.crunches, goal.supernovas), (5, 15));
+        assert_eq!((goal.crunches, goal.supernovas), (8, 15));
         s.big_bangs = 1;
         s.universe = gravity;
         s.crunches = 5;
@@ -3677,7 +3678,7 @@ mod tests {
         assert_eq!(s.crunches, 6, "il manque des Big Crunch : on continue");
         assert_eq!(s.universe_crunches, 1);
         assert_eq!(s.universe, gravity, "le Big Crunch garde l'univers");
-        s.universe_crunches = 5;
+        s.universe_crunches = 8;
         s.supernovas = 10;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.crunches, 6, "il ne manque que des Supernovas : on attend");
@@ -4006,8 +4007,8 @@ mod tests {
         let desert = universe(&c, "desert");
         s.crunches = 10;
         s.big_bang(&c, desert, &mut ev);
-        // 6 Big Crunch dans le Désert → Clé des sables.
-        for _ in 0..5 {
+        // 10 Big Crunch dans le Désert → Clé des sables.
+        for _ in 0..9 {
             s.supernovas = 10;
             s.big_crunch(&c, &mut ev);
         }
@@ -4035,7 +4036,7 @@ mod tests {
         let gravity = universe(&c, "gravity");
         s.crunches = 10;
         s.big_bang(&c, gravity, &mut ev);
-        s.universe_crunches = 5;
+        s.universe_crunches = 8;
         s.supernovas = 14;
         s.total_run = 1e14;
         ev.clear();
