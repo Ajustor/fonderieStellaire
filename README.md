@@ -254,11 +254,25 @@ Majuscules et minuscules sont acceptées.
   jeu, aux conséquences parfois risquées.
 - **Convergence** : carte complète et 16 reliques réunies, 24 h de temps réel
   pour terminer l'Acte III.
+- **Nouvelle Genèse** (après l'Éveil du Cosmos, dans la Cosmogonie `G`) :
+  toute la partie recommence, Actes I à IV, contre des **Étincelles** (30, +1
+  par Clé, +1 par 2 mégastructures, +1 par 10 chiffres de poussière). Chaque
+  Genèse multiplie la production par 10 et les fragments par 2 et raccourcit
+  les attentes de 10 %, pour toujours. Les Étincelles se dépensent dans
+  l'**Arbre de la Genèse** (13 nœuds) : achat et Supernova automatiques dès le
+  départ, Grand Attracteur qui s'enchaîne seul, carte, reliques et Clés
+  faciles de la partie précédente retrouvées, matière exotique ×3, attentes
+  −25 %, puis production ×100 (Genèse II) et fragments ×5 (Genèse III). Succès,
+  statistiques et Arbre sont gardés ; le classement compare d'abord les
+  Genèses. À 2 h de jeu par jour, la 2e partie dure environ 12 jours (32 pour
+  la première), les suivantes 8 à 9.
 - **Succès** : 88 succès, **+1 %** de production chacun.
 - **Progression** : le pourcentage dans l'en-tête et l'écran `I` indiquent où tu
   en es (générateurs, succès, Atelier, poussière avant le prochain fragment),
   avec le **détail de la production** : chaque multiplicateur et le total.
 - **Hors-ligne** : ta fonderie produit à 50 % pendant ton absence (12 h max).
+  Avec l'achat automatique et la Supernova automatique, les 8 premières heures
+  d'absence se jouent (achats, Supernovas, Big Crunch…).
 
 ## Mise à jour automatique
 

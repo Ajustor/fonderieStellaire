@@ -220,6 +220,7 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
         "✹ Événements cosmiques (Acte III) : toutes les 2 à 4 h de jeu, un dilemme. Certains choix sont risqués. Tu as 1 h pour répondre ([Z] pour y revenir).".into(),
         "✶ Convergence : carte complète et 16 reliques réunies, lance-la depuis la Fonderie sur la carte [X]. 24 h plus tard (moins avec l'Horloge du vide), c'est la fin de l'Acte III.".into(),
         "◈ Mégastructures [B] (Acte IV, après la Convergence) : la matière exotique s'accumule en temps réel, même jeu fermé ; bâtis sur une grille de 9×5. Les voisines comptent : Relais, Forges-mondes près des Collecteurs, Archives près des Forges, Phares au bord, Cœur entouré de variété.".into(),
+        "✦ Nouvelle Genèse [G] (après l'Éveil du Cosmos) : toute la partie recommence contre des Étincelles (30, +1 par Clé, +1 par 2 mégastructures, +1 par 10 chiffres de poussière). Chaque Genèse multiplie la production par 10, les fragments par 2 et raccourcit les attentes de 10 %. L'Arbre de la Genèse, dans la Cosmogonie, garde automates, carte, reliques et Clés d'une partie à l'autre.".into(),
         "✧ Défi du jour [J] (Acte IV) : dix minutes dans un univers de poche, avec deux règles tirées de la date (les mêmes pour tous). Le premier défi du jour rapporte de la matière exotique ; le code de score se partage.".into(),
         "○ Hors-ligne : ta fonderie produit à 50 % pendant ton absence (12 h max).".into(),
         "· Raccourcis : [A] tout acheter · [T] automate · [PgUp]/[PgDn] journal.".into(),
