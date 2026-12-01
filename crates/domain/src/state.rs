@@ -1389,6 +1389,17 @@ impl GameState {
         self.check_achievements(catalog, events);
     }
 
+    /// La Clé de l'univers en cours est-elle encore à gagner ? Les prestiges
+    /// automatiques l'attendent (elle demande plus de Supernovas qu'un Big
+    /// Crunch).
+    pub fn universe_key_pending(&self, catalog: &Catalog) -> bool {
+        catalog.universe(self.universe).is_some_and(|def| {
+            def.key_reward.is_some()
+                && !self.has_universe_key(def.id)
+                && self.supernovas < def.key_goal
+        })
+    }
+
     /// Le Laboratoire est-il ouvert ? (dès le premier Big Crunch, ou déjà un Big Bang)
     pub fn lab_unlocked(&self) -> bool {
         self.crunches >= LAB_UNLOCK_CRUNCHES || self.big_bangs > 0
@@ -2594,6 +2605,10 @@ impl GameState {
                 self.supernova(catalog, events);
             }
         }
+        // Une Clé d'univers en cours : on la laisse se gagner d'abord.
+        if self.universe_key_pending(catalog) {
+            return;
+        }
         // Big Bang avant Big Crunch : à 15 Big Crunch, le Big Bang passe en premier.
         if self.lab_active(catalog, LabEffect::AutoBigBang)
             && self.big_bangs > 0
@@ -3529,6 +3544,7 @@ mod tests {
         s.lab[lab(&c, "lab_autocrunch").index()] = true;
         s.crunches = 11;
         s.universe = UniverseId(1);
+        s.universe_keys[1] = true;
         s.supernovas = 9;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.crunches, 11, "pas assez de Supernovas");
@@ -3545,6 +3561,32 @@ mod tests {
         s.supernovas = 10;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.crunches, 12);
+    }
+
+    #[test]
+    fn automatic_prestiges_wait_for_the_universe_key() {
+        let (c, mut s, mut ev) = setup();
+        s.lab[lab(&c, "lab_autocrunch").index()] = true;
+        s.lab[lab(&c, "lab_autobang").index()] = true;
+        let desert = universe(&c, "desert");
+        let goal = c.universe(desert).unwrap().key_goal;
+        s.crunches = 11;
+        s.big_bangs = 1;
+        s.universe = desert;
+        s.supernovas = 10;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(
+            s.crunches, 11,
+            "la Clé des sables passe avant le Big Crunch"
+        );
+        s.crunches = 15;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(s.big_bangs, 1, "… et avant le Big Bang");
+        s.crunches = 11;
+        s.supernovas = goal;
+        s.universe_keys[desert.index()] = true;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(s.crunches, 12, "Clé obtenue : le Big Crunch repart");
     }
 
     #[test]
