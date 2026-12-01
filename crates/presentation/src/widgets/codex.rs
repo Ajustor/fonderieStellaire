@@ -127,7 +127,7 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
     if let Some(def) = key {
         let g = def.key_goal;
         let mut line = format!(
-            " ⚷ {} : Big Crunch {}/{}",
+            " ◇ {} : Big Crunch {}/{}",
             def.key_name,
             snap.universe_crunches.min(g.crunches),
             g.crunches

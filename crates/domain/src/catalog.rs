@@ -921,7 +921,7 @@ fn universes() -> Vec<UniverseDef> {
             "calm",
             "Ciel calme",
             "Aucune comète · production ×1,5",
-            '◌',
+            '◊',
             Tier::Easy,
             UniverseRules {
                 no_comets: true,
@@ -975,7 +975,7 @@ fn universes() -> Vec<UniverseDef> {
             "tide",
             "Marée lente",
             "Paliers ×1,5 au lieu de ×2 · générateurs 2× moins chers",
-            '∿',
+            '∞',
             Tier::Easy,
             UniverseRules {
                 milestone: 1.5,
@@ -1087,7 +1087,7 @@ fn universes() -> Vec<UniverseDef> {
             "void",
             "Vide",
             "Seuls les 5 premiers générateurs existent · particules primordiales sans effet",
-            '□',
+            '╳',
             Tier::Hard,
             UniverseRules {
                 max_generators: Some(5),
@@ -1119,7 +1119,7 @@ fn universes() -> Vec<UniverseDef> {
             "frost",
             "Givre",
             "Production ×0,25 · aucun gain hors-ligne · matière noire sans effet",
-            '❄',
+            '◉',
             Tier::Hard,
             UniverseRules {
                 production: 0.25,
