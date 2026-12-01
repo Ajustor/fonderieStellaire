@@ -2196,7 +2196,7 @@ pub fn render_controls(buf: &mut Buffer, area: Rect, ui: &Ui, m: &mut MobileUi) 
     ];
     if let Some(p) = ui.portal {
         let mut r = vec![key("◀", Intent::PrevPanel, theme::BORDER)];
-        if p.crunch {
+        if p.choose {
             r.push(key("Choisir cet univers", Intent::Buy, theme::PINK));
         } else {
             r.push(key("Fermer", Intent::Escape, theme::GREY));

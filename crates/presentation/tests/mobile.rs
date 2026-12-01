@@ -170,7 +170,7 @@ fn sub_tabs_render() {
         println!("{screen}");
         match i {
             1 => assert!(screen.contains("PROGRESSION")),
-            2 => assert!(screen.contains("★ 2/81") || screen.contains("2/81")),
+            2 => assert!(screen.contains("★ 2/83") || screen.contains("2/83")),
             4 => assert!(screen.contains("Général") && screen.contains("Exporter")),
             _ => {}
         }
@@ -968,8 +968,8 @@ fn milestone_fireworks_stay_off_the_factories_page() {
 #[test]
 fn progress_shows_big_crunches_and_big_bangs() {
     let mut save = advanced_save();
-    save.crunches = 10;
-    save.crunches_total = 10;
+    save.crunches = 9;
+    save.crunches_total = 9;
     let mut app = mobile_app(Some(save));
     app.mobile_select_tab(Tab::More);
     settle(&mut app, 44, 43);
@@ -978,7 +978,7 @@ fn progress_shows_big_crunches_and_big_bangs() {
     let screen = settle(&mut app, 44, 43);
     assert!(screen.contains("Supernovas : 2"), "{screen}");
     assert!(
-        screen.contains("Big Crunch : 10 (Big Bang à 15)"),
+        screen.contains("Big Crunch : 9 (Big Bang à 10)"),
         "{screen}"
     );
     assert!(screen.contains("Big Bang : 0"), "{screen}");
@@ -988,12 +988,59 @@ fn progress_shows_big_crunches_and_big_bangs() {
 fn progress_shows_the_universe_key_goal() {
     let mut save = advanced_save();
     save.crunches = 11;
-    save.universe = "desert".into();
+    save.big_bangs = 1;
+    save.universe = "gravity".into();
+    save.universe_crunches = 1;
     let mut app = mobile_app(Some(save));
     app.mobile_select_tab(Tab::More);
     settle(&mut app, 44, 43);
     let r = find(&app, |h| *h == Hit::SubTab(1)).expect("Progrès");
     tap(&mut app, r);
     let screen = settle(&mut app, 44, 43);
-    assert!(screen.contains("Clé des sables : 2/25"), "{screen}");
+    assert!(
+        screen.contains("Clé de gravité : Big Crunch 1/3"),
+        "{screen}"
+    );
+    assert!(screen.contains("Supernovas 2/15 en un cycle"), "{screen}");
+}
+
+#[test]
+fn big_bang_lets_you_pick_a_universe() {
+    let mut save = advanced_save();
+    save.crunches = 10;
+    let mut app = mobile_app(Some(save));
+    app.mobile_open(Page::Cosmogony);
+    settle(&mut app, 44, 43);
+    let ask = find(&app, |h| *h == Hit::Ask(Confirm::BigBang)).expect("Big Bang");
+    tap(&mut app, ask);
+    settle(&mut app, 44, 43);
+    let slider = find(&app, |h| *h == Hit::Slider).expect("curseur");
+    let y = slider.y + 1;
+    app.touch_down(slider.x + 2, y);
+    assert!(app.touch_move(slider.right() - 1, y));
+    app.touch_up(slider.right() - 1, y);
+    // L'écran des univers s'ouvre, avec un bouton pour choisir.
+    let screen = settle(&mut app, 44, 43);
+    assert!(screen.contains("CHOISIS TON UNIVERS"), "{screen}");
+    let next = find(&app, |h| {
+        matches!(h, Hit::Key(presentation::input::Intent::NextPanel))
+    })
+    .expect("suivant");
+    tap(&mut app, next);
+    settle(&mut app, 44, 43);
+    let pick = find(&app, |h| {
+        matches!(h, Hit::Key(presentation::input::Intent::Buy))
+    })
+    .expect("Choisir cet univers");
+    tap(&mut app, pick);
+    let mut t = app_time(&app);
+    for _ in 0..(12 * 30) {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        render(&mut app, 44, 43);
+    }
+    let snap = app.snapshot();
+    assert_eq!(snap.big_bangs, 1);
+    assert_eq!(snap.universe.index(), 1, "Brise stellaire");
 }

@@ -51,6 +51,8 @@ pub struct BangSequence {
     pub total: u32,
     pub prod_after: f64,
     pub committed: bool,
+    /// Univers choisi : il règle tout le cycle suivant.
+    pub universe: domain::UniverseId,
 }
 
 impl BangSequence {
@@ -61,6 +63,7 @@ impl BangSequence {
             total,
             prod_after,
             committed: false,
+            universe: domain::UniverseId::ORIGIN,
         }
     }
 

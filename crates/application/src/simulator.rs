@@ -157,27 +157,25 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
             last_nova = t;
         }
 
-        // Big Crunch : après la Clé de l'univers en cours (ou si on stagne).
-        if s.can_big_crunch() {
-            let pending_key = catalog.universe(s.universe).is_some_and(|u| {
-                u.key_reward.is_some() && !s.has_universe_key(u.id) && s.supernovas < u.key_goal
-            });
-            let stuck = t - last_nova > 6.0 * 3600.0;
-            if !pending_key || stuck {
-                let next = catalog
-                    .universes
-                    .iter()
-                    .find(|u| u.key_reward.is_some() && !s.has_universe_key(u.id))
-                    .map(|u| u.id)
-                    .unwrap_or(UniverseId::ORIGIN);
-                s.big_crunch(catalog, next, &mut ev);
-                last_nova = t;
-            }
+        // Big Crunch : sauf s'il ne manque que des Supernovas pour la Clé de
+        // l'univers en cours (ou si on stagne).
+        let stuck = t - last_nova > 6.0 * 3600.0;
+        if s.can_big_crunch(catalog) && (!s.crunch_waits_for_key(catalog) || stuck) {
+            s.big_crunch(catalog, &mut ev);
+            last_nova = t;
         }
 
-        // Big Bang, forges, Grand Attracteur.
-        if s.can_big_bang() {
-            s.big_bang(catalog, &mut ev);
+        // Big Bang une fois la Clé obtenue, vers le prochain univers sans Clé
+        // (du plus facile au plus dur) ; forges, Grand Attracteur.
+        if s.can_big_bang() && (s.missing_key_goal(catalog).is_none() || stuck) {
+            let next = catalog
+                .universes
+                .iter()
+                .find(|u| u.key_reward.is_some() && !s.has_universe_key(u.id))
+                .map(|u| u.id)
+                .unwrap_or(UniverseId::ORIGIN);
+            s.big_bang(catalog, next, &mut ev);
+            last_nova = t;
         }
         for g in catalog.generators.iter().filter(|g| g.is_primordial()) {
             if s.can_forge(catalog, g.id) {

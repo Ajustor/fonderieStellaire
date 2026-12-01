@@ -951,11 +951,11 @@ impl App {
                     }
                 }
                 self.update_bang(now);
-                // Fin de la plongée dans un portail : le Big Crunch commence.
+                // Fin de la plongée dans un portail : le Big Bang commence.
                 if let Some(p) = self.ui.portal {
                     if p.dive_progress(now) == Some(1.0) {
                         self.ui.portal = None;
-                        self.start_crunch_into(domain::UniverseId(p.sel));
+                        self.start_bang_into(domain::UniverseId(p.sel));
                     }
                 }
                 if let Some((start, _)) = self.vis.key_ceremony {
@@ -1001,10 +1001,11 @@ impl App {
         };
         let t = bang.t(now);
         if !bang.committed && t >= crate::screens::bigbang::COMMIT_AT {
+            let universe = bang.universe;
             if let Some(b) = self.vis.bang.as_mut() {
                 b.committed = true;
             }
-            self.command(Command::BigBang);
+            self.command(Command::BigBang(universe));
         }
         if self.vis.bang.as_ref().is_some_and(|b| b.is_done(now)) {
             self.vis.bang = None;
@@ -1049,7 +1050,7 @@ impl App {
                 n.committed = true;
             }
             let cmd = match self.vis.nova.as_ref() {
-                Some(n) if n.crunch => Command::BigCrunch(n.universe),
+                Some(n) if n.crunch => Command::BigCrunch,
                 Some(n) => n
                     .challenge
                     .map_or(Command::Supernova, Command::StartChallenge),
@@ -1359,7 +1360,7 @@ impl App {
                     Intent::NextPanel | Intent::Down => {
                         portal.select(now, (portal.sel + 1).min(n.saturating_sub(1)));
                     }
-                    Intent::Buy | Intent::Yes if portal.crunch => portal.chosen_at = Some(now),
+                    Intent::Buy | Intent::Yes if portal.choose => portal.chosen_at = Some(now),
                     Intent::Escape
                     | Intent::No
                     | Intent::Quit
@@ -1634,7 +1635,7 @@ impl App {
                         theme::GREY,
                         "Cosmogonie",
                         format!(
-                            "S'ouvre au 10e Big Crunch ({}/10) · Big Bang au {need}e",
+                            "S'ouvre au {need}e Big Crunch ({}/{need}), avec le Big Bang",
                             self.snap.crunches
                         ),
                     );
@@ -1669,14 +1670,12 @@ impl App {
                         now,
                         theme::GREY,
                         "Univers parallèles",
-                        format!("S'ouvrent au 10e Big Crunch ({}/10)", self.snap.crunches),
+                        format!(
+                            "Se choisissent au Big Bang, dès le 10e Big Crunch ({}/10)",
+                            self.snap.crunches
+                        ),
                     );
                 }
-            }
-            Intent::BigCrunch if self.snap.crunch_available && self.snap.universes_unlocked => {
-                // Le choix de l'univers tient lieu de confirmation.
-                let current = self.snap.universe.index();
-                self.ui.portal = Some(PortalState::new(now, current, true));
             }
             Intent::BigCrunch => {
                 if self.snap.crunch_available {
@@ -1686,7 +1685,7 @@ impl App {
                         closing_at: None,
                     });
                 } else {
-                    self.command(Command::BigCrunch(domain::UniverseId::ORIGIN));
+                    self.command(Command::BigCrunch);
                 }
             }
             Intent::Challenges => {
@@ -1843,15 +1842,14 @@ impl App {
         match self.cosmos_ctx_item().1 {
             Some(CosmosItem::BigBang) => {
                 if !self.snap.bigbang_available {
-                    self.command(Command::BigBang);
+                    self.command(Command::BigBang(self.snap.universe));
                 } else if self.ui.cosmos_armed {
+                    // Le choix de l'univers lance le Big Bang.
                     self.ui.cosmos_armed = false;
                     self.ui.cosmos = None;
                     self.ui.shop = None;
-                    let gained = self.snap.particles_available;
-                    let total = self.snap.particles + gained;
-                    let prod = domain::cosmos::particle_production_for(total);
-                    self.vis.bang = Some(BangSequence::new(now, gained, total, prod));
+                    let current = self.snap.universe.index();
+                    self.ui.portal = Some(PortalState::new(now, current, true));
                 } else {
                     self.ui.cosmos_armed = true;
                 }
@@ -2177,7 +2175,17 @@ impl App {
     }
 
     pub(crate) fn start_crunch(&mut self) {
-        self.start_crunch_into(domain::UniverseId::ORIGIN);
+        self.start_crunch_into(self.snap.universe);
+    }
+
+    /// Séquence du Big Bang vers l'univers choisi ; validée à l'éclair.
+    pub(crate) fn start_bang_into(&mut self, universe: domain::UniverseId) {
+        let gained = self.snap.particles_available;
+        let total = self.snap.particles + gained;
+        let prod = domain::cosmos::particle_production_for(total);
+        let mut bang = BangSequence::new(self.now, gained, total, prod);
+        bang.universe = universe;
+        self.vis.bang = Some(bang);
     }
 
     /// Séquence du Big Crunch vers un univers ; validée au milieu de l'animation.

@@ -9,7 +9,7 @@ use crate::generator::{GeneratorDef, GeneratorId};
 use crate::lab::{LabDef, LabEffect, LabId};
 use crate::perk::{PerkDef, PerkEffect, PerkId};
 use crate::relic::{RelicDef, RelicEffect, RelicId, RelicSet};
-use crate::universe::{KeyReward, UniverseDef, UniverseId, UniverseRules};
+use crate::universe::{KeyGoal, KeyReward, Tier, UniverseDef, UniverseId, UniverseRules};
 use crate::upgrade::{Effect, Requirement, UpgradeDef, UpgradeId};
 
 /// Constantes d'équilibrage.
@@ -40,16 +40,16 @@ pub mod balance {
     /// Big Crunch nécessaires pour ouvrir le Laboratoire de matière noire : dès
     /// le premier, la matière noire gagnée sert tout de suite.
     pub const LAB_UNLOCK_CRUNCHES: u32 = 1;
-    /// Big Crunch nécessaires pour choisir son univers.
-    pub const UNIVERSES_UNLOCK_CRUNCHES: u32 = 10;
+    /// Big Crunch nécessaires pour choisir son univers (au Big Bang).
+    pub const UNIVERSES_UNLOCK_CRUNCHES: u32 = BIGBANG_CRUNCHES;
     /// Big Crunch nécessaires pour un Big Bang.
-    pub const BIGBANG_CRUNCHES: u32 = 15;
-    /// Un Big Bang rapporte une particule primordiale par tranche de 5 Big
-    /// Crunch sacrifiés (15 → 3, 20 → 4, 30 → 6).
-    pub const PARTICLES_PER_CRUNCHES: u32 = 5;
+    pub const BIGBANG_CRUNCHES: u32 = 10;
+    /// Un Big Bang rapporte 3 particules primordiales pour 10 Big Crunch
+    /// sacrifiés, arrondi en dessous (10 → 3, 15 → 4, 20 → 6).
+    pub const PARTICLES_PER_TEN_CRUNCHES: u32 = 3;
     /// Chaque particule primordiale multiplie la production par 10 (×10,
-    /// ×100, ×1 000…) : un Big Bang à 15 Big Crunch (3 particules) rend ×1 000
-    /// contre ×2¹⁵ perdus, soit l'équivalent d'une dizaine de Big Crunch.
+    /// ×100, ×1 000…) : un Big Bang à 10 Big Crunch (3 particules) rend ×1 000
+    /// contre ×2¹⁰ perdus : il ne coûte presque rien en production.
     pub const PARTICLE_PRODUCTION: f64 = 10.0;
     /// Chaque particule primordiale ajoute +25 % de fragments.
     pub const PARTICLE_FRAGMENTS: f64 = 0.25;
@@ -375,7 +375,7 @@ const HOLD_UPGRADE: (&str, f64, f64) = ("Récolte continue", 150.0, 300.0);
 
 /// Succès, du plus facile au plus difficile (ordre mesuré par le simulateur
 /// sur une partie à 3 h de jeu par jour).
-const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 81] = [
+const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 83] = [
     (
         "first",
         "Premier pas",
@@ -626,10 +626,22 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 81] = [
         AchievementCondition::UniverseKeys(1),
     ),
     (
+        "key5",
+        "Voyageur des mondes",
+        "Obtenir 5 Clés d'univers",
+        AchievementCondition::UniverseKeys(5),
+    ),
+    (
+        "key10",
+        "Trousseau cosmique",
+        "Obtenir 10 Clés d'univers",
+        AchievementCondition::UniverseKeys(10),
+    ),
+    (
         "keyall",
         "Maître du multivers",
-        "Obtenir les 5 Clés d'univers",
-        AchievementCondition::UniverseKeys(5),
+        "Obtenir les 15 Clés d'univers",
+        AchievementCondition::UniverseKeys(15),
     ),
     (
         "bang1",
@@ -867,101 +879,271 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 81] = [
     ),
 ];
 
-/// Univers parallèles. Le premier est l'univers d'origine (règles normales).
+/// Univers parallèles. Le premier est l'univers d'origine (règles normales),
+/// puis cinq faciles, cinq moyens et cinq difficiles : plus l'univers est dur,
+/// plus sa Clé rapporte.
 fn universes() -> Vec<UniverseDef> {
     let n = UniverseRules::NORMAL;
+    let goal = |crunches, supernovas| KeyGoal {
+        crunches,
+        supernovas,
+    };
     let defs = [
         (
             "origin",
             "Univers d'origine",
             "Les règles habituelles",
             '✦',
+            Tier::Origin,
             n,
-            0,
+            goal(0, 0),
             "",
             None,
             "",
         ),
         (
-            "gravity",
-            "Gravité forte",
-            "Générateurs ×2 plus chers · production ×4",
-            '●',
+            "breeze",
+            "Brise stellaire",
+            "Clics ×5 · production ×0,8",
+            '≈',
+            Tier::Easy,
             UniverseRules {
-                cost: 2.0,
-                production: 4.0,
+                click: 5.0,
+                production: 0.8,
                 ..n
             },
-            25,
-            "Clé de gravité",
-            Some(KeyReward::GeneratorDiscount(0.75)),
-            "Générateurs 25 % moins chers partout",
+            goal(1, 0),
+            "Clé de la brise",
+            Some(KeyReward::Click(2.0)),
+            "Clics ×2 partout",
+        ),
+        (
+            "calm",
+            "Ciel calme",
+            "Aucune comète · production ×1,5",
+            '◌',
+            Tier::Easy,
+            UniverseRules {
+                no_comets: true,
+                production: 1.5,
+                ..n
+            },
+            goal(1, 0),
+            "Clé du calme",
+            Some(KeyReward::Production(1.25)),
+            "Production +25 % partout",
         ),
         (
             "time",
             "Temps dilaté",
             "Production ×0,5 en jeu · hors-ligne ×4",
             '○',
+            Tier::Easy,
             UniverseRules {
                 production: 0.5,
                 offline: 4.0,
                 ..n
             },
-            23,
+            goal(1, 12),
             "Clé du temps",
             Some(KeyReward::Offline {
-                factor: 2.0,
-                extra_cap_secs: 24.0 * 3600.0,
+                factor: 1.5,
+                extra_cap_secs: 12.0 * 3600.0,
             }),
-            "Hors-ligne ×2 et +24 h de plafond partout",
+            "Hors-ligne ×1,5 et +12 h de plafond partout",
         ),
         (
             "swarm",
             "Nuée",
             "Comètes 5× plus fréquentes · tempêtes 2× plus courtes",
             '✶',
+            Tier::Easy,
             UniverseRules {
                 comet_interval: 0.2,
                 storm_duration: 0.5,
                 ..n
             },
-            25,
+            goal(1, 12),
             "Clé des comètes",
             Some(KeyReward::Comets {
-                shower: 1.5,
-                rare: 1.5,
+                shower: 1.25,
+                rare: 1.25,
             }),
-            "Pluie d'étoiles +50 %, comètes rares ×1,5 partout",
+            "Pluie d'étoiles +25 %, comètes rares ×1,25 partout",
+        ),
+        (
+            "tide",
+            "Marée lente",
+            "Paliers ×1,5 au lieu de ×2 · générateurs 2× moins chers",
+            '∿',
+            Tier::Easy,
+            UniverseRules {
+                milestone: 1.5,
+                cost: 0.5,
+                ..n
+            },
+            goal(2, 0),
+            "Clé des marées",
+            Some(KeyReward::GeneratorDiscount(0.9)),
+            "Générateurs 10 % moins chers partout",
+        ),
+        (
+            "gravity",
+            "Gravité forte",
+            "Générateurs ×2 plus chers · production ×4",
+            '●',
+            Tier::Medium,
+            UniverseRules {
+                cost: 2.0,
+                production: 4.0,
+                ..n
+            },
+            goal(3, 15),
+            "Clé de gravité",
+            Some(KeyReward::GeneratorDiscount(0.75)),
+            "Générateurs 25 % moins chers partout",
         ),
         (
             "desert",
             "Désert",
             "Aucune amélioration · production ×10",
             '◇',
+            Tier::Medium,
             UniverseRules {
                 production: 10.0,
                 no_upgrades: true,
                 ..n
             },
-            25,
+            goal(3, 0),
             "Clé des sables",
             Some(KeyReward::Production(2.0)),
             "Production ×2 partout",
+        ),
+        (
+            "sealed",
+            "Atelier scellé",
+            "Atelier et Constellations sans effet · fragments ×2",
+            '▣',
+            Tier::Medium,
+            UniverseRules {
+                no_atelier: true,
+                fragments: 2.0,
+                ..n
+            },
+            goal(3, 0),
+            "Clé de l'Atelier",
+            Some(KeyReward::PerkDiscount(0.75)),
+            "Atelier 25 % moins cher partout",
+        ),
+        (
+            "mist",
+            "Brume noire",
+            "Matière noire affaiblie : ×1,5 par Big Crunch au lieu de ×2",
+            '▒',
+            Tier::Medium,
+            UniverseRules {
+                dark_matter: 0.5,
+                ..n
+            },
+            goal(4, 0),
+            "Clé de la brume",
+            Some(KeyReward::DarkMatter(1.1)),
+            "Matière noire ×2,2 par Big Crunch au lieu de ×2",
+        ),
+        (
+            "echo",
+            "Écho",
+            "Big Crunch dès 8 Supernovas · fragments ×0,5",
+            '◎',
+            Tier::Medium,
+            UniverseRules {
+                crunch_supernovas: Some(8),
+                fragments: 0.5,
+                ..n
+            },
+            goal(4, 12),
+            "Clé de l'écho",
+            Some(KeyReward::CrunchSupernovas(9)),
+            "Big Crunch dès 9 Supernovas partout",
         ),
         (
             "entropy",
             "Entropie",
             "Production −1 %/min dans chaque cycle · fragments ×3",
             '◈',
+            Tier::Hard,
             UniverseRules {
                 fragments: 3.0,
                 entropy_per_min: 0.01,
                 ..n
             },
-            28,
+            goal(5, 20),
             "Clé de l'entropie",
-            Some(KeyReward::Fragments(1.5)),
-            "Fragments ×1,5 partout",
+            Some(KeyReward::Fragments(2.0)),
+            "Fragments ×2 partout",
+        ),
+        (
+            "void",
+            "Vide",
+            "Seuls les 5 premiers générateurs existent",
+            '□',
+            Tier::Hard,
+            UniverseRules {
+                max_generators: Some(5),
+                ..n
+            },
+            goal(5, 0),
+            "Clé du vide",
+            Some(KeyReward::Production(3.0)),
+            "Production ×3 partout",
+        ),
+        (
+            "silence",
+            "Silence",
+            "Aucun automatisme : ni achat automatique ni Laboratoire",
+            '·',
+            Tier::Hard,
+            UniverseRules {
+                no_automation: true,
+                ..n
+            },
+            goal(5, 20),
+            "Clé du silence",
+            Some(KeyReward::DarkMatter(1.5)),
+            "Matière noire ×2,5 par Big Crunch au lieu de ×2",
+        ),
+        (
+            "frost",
+            "Givre",
+            "Production ×0,25 · aucun gain hors-ligne",
+            '❄',
+            Tier::Hard,
+            UniverseRules {
+                production: 0.25,
+                offline: 0.0,
+                ..n
+            },
+            goal(6, 0),
+            "Clé du givre",
+            Some(KeyReward::Particles(1)),
+            "+1 particule primordiale à chaque Big Bang",
+        ),
+        (
+            "abyss",
+            "Abîme",
+            "Générateurs ×10 plus chers · production ×0,5 · aucune amélioration",
+            '▼',
+            Tier::Hard,
+            UniverseRules {
+                cost: 10.0,
+                production: 0.5,
+                no_upgrades: true,
+                ..n
+            },
+            goal(8, 25),
+            "Clé de l'abîme",
+            Some(KeyReward::Production(5.0)),
+            "Production ×5 partout",
         ),
     ];
     defs.into_iter()
@@ -969,7 +1151,18 @@ fn universes() -> Vec<UniverseDef> {
         .map(
             |(
                 i,
-                (key, name, rules_text, symbol, rules, key_goal, key_name, key_reward, reward_text),
+                (
+                    key,
+                    name,
+                    rules_text,
+                    symbol,
+                    tier,
+                    rules,
+                    key_goal,
+                    key_name,
+                    key_reward,
+                    reward_text,
+                ),
             )| {
                 UniverseDef {
                     id: UniverseId(i),
@@ -977,6 +1170,7 @@ fn universes() -> Vec<UniverseDef> {
                     name,
                     rules_text,
                     symbol,
+                    tier,
                     rules,
                     key_goal,
                     key_name,
@@ -1130,7 +1324,7 @@ const LAB: [(&str, &str, &str, char, u32, f64, Option<&str>, LabEffect); 15] = [
     (
         "lab_autobang",
         "Big Bang automatique",
-        "Déclenche le Big Bang dès qu'il est possible, une fois le premier fait à la main",
+        "Déclenche le Big Bang dès qu'il est possible, dans le même univers, une fois sa Clé obtenue et le premier Big Bang fait à la main",
         '✷',
         4,
         8.0 * H,
@@ -1730,17 +1924,27 @@ mod tests {
         let cost: u32 = c.attractor.iter().map(|s| s.cost).sum();
         assert_eq!(cost, 23);
         assert!(c.upgrade_by_key("hold_0").is_some());
-        assert_eq!(c.achievements.len(), 81);
+        assert_eq!(c.achievements.len(), 83);
         assert_eq!(c.events.len(), 20);
         assert_eq!(c.relics.len(), 16);
-        assert_eq!(c.universes.len(), 6);
+        assert_eq!(c.universes.len(), 16);
         assert_eq!(
             c.universes
                 .iter()
                 .filter(|u| u.key_reward.is_some())
                 .count(),
-            5
+            15
         );
+        // Trois niveaux de cinq, du plus facile au plus dur.
+        for (tier, range) in [
+            (crate::Tier::Easy, 1..6),
+            (crate::Tier::Medium, 6..11),
+            (crate::Tier::Hard, 11..16),
+        ] {
+            assert!(c.universes[range].iter().all(|u| u.tier == tier));
+        }
+        let goals: Vec<u32> = c.universes.iter().map(|u| u.key_goal.crunches).collect();
+        assert!(goals.windows(2).all(|w| w[0] <= w[1]), "{goals:?}");
         assert_eq!(c.lab.len(), 15);
         let hours: f64 = c.lab.iter().map(|l| l.research_secs).sum::<f64>() / 3600.0;
         assert_eq!(hours, 44.5, "≈ 2 jours de recherches");

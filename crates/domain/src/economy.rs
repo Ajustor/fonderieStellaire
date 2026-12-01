@@ -44,7 +44,11 @@ pub fn generator_multiplier(catalog: &Catalog, state: &GameState, id: GeneratorI
             _ => None,
         })
         .product();
-    upgrades * challenges * 2f64.powi(milestones_reached(owned) as i32)
+    upgrades
+        * challenges
+        * state
+            .milestone_base(catalog)
+            .powi(milestones_reached(owned) as i32)
 }
 
 /// Production d'un générateur avant multiplicateur global.
@@ -235,7 +239,8 @@ pub fn hold_harvest_unlocked(catalog: &Catalog, state: &GameState) -> bool {
 
 /// Gain d'un clic : `1 + click_pct × production_par_seconde`.
 pub fn click_value(catalog: &Catalog, state: &GameState) -> f64 {
-    CLICK_BASE + click_percent(catalog, state) * total_production(catalog, state)
+    (CLICK_BASE + click_percent(catalog, state) * total_production(catalog, state))
+        * state.click_factor(catalog)
 }
 
 #[cfg(test)]

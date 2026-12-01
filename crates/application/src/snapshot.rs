@@ -109,6 +109,8 @@ pub struct PerkView {
     pub id: PerkId,
     pub owned: bool,
     pub affordable: bool,
+    /// Coût réel (Clé de l'Atelier comprise).
+    pub cost: f64,
 }
 
 /// Un niveau de Constellation.
@@ -291,6 +293,8 @@ pub struct GameSnapshot {
     pub research: Option<ResearchView>,
     /// Univers parallèles.
     pub universe: UniverseId,
+    /// Big Crunch faits dans l'univers en cours (objectif de sa Clé).
+    pub universe_crunches: u32,
     pub universes_unlocked: bool,
     pub universes: Vec<UniverseView>,
     /// Facteur d'entropie du cycle (1 = aucune perte).

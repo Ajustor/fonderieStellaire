@@ -227,7 +227,7 @@ pub fn render(
     // Le portail du Big Crunch recouvre tout l'écran ; celui des Univers est
     // un onglet.
     if let Some(portal) = ui.portal {
-        let portal_area = if portal.crunch { area } else { screen_area };
+        let portal_area = if portal.choose { area } else { screen_area };
         portals::render(buf, portal_area, ctx, &portal, &vis.stars);
     }
     if tab {

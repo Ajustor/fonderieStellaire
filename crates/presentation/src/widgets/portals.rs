@@ -1,4 +1,4 @@
-//! Écran des portails : choix de l'univers du prochain cycle (au Big Crunch),
+//! Écran des portails : choix de l'univers du prochain cycle (au Big Bang),
 //! ou simple consultation (touche V).
 //!
 //! Chaque univers est une carte avec un **vortex animé** à ses couleurs. Les
@@ -10,7 +10,6 @@ use ratatui::layout::Rect;
 
 use super::Ctx;
 use crate::draw;
-use crate::fmt;
 use crate::fx::color::gradient;
 use crate::fx::easing::{ease_in_cubic, ease_out_back, ease_out_cubic};
 use crate::fx::effects;
@@ -39,19 +38,19 @@ pub struct PortalState {
     pub slide_at: f64,
     /// Instant où l'on a plongé dans le portail (mode Big Crunch).
     pub chosen_at: Option<f64>,
-    /// Vrai : choix pour un Big Crunch ; faux : simple consultation.
-    pub crunch: bool,
+    /// Vrai : choix de l'univers du Big Bang ; faux : simple consultation.
+    pub choose: bool,
 }
 
 impl PortalState {
-    pub fn new(now: f64, sel: usize, crunch: bool) -> Self {
+    pub fn new(now: f64, sel: usize, choose: bool) -> Self {
         PortalState {
             opened_at: now,
             sel,
             slide_from: sel as f64,
             slide_at: f64::NEG_INFINITY,
             chosen_at: None,
-            crunch,
+            choose,
         }
     }
 
@@ -171,8 +170,8 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, state: &PortalState, star
     draw_stars(buf, area, stars, now * 0.6, 10.0, open);
 
     // Titre en dégradé, sous-titre.
-    let title = if state.crunch {
-        "✶  CHOISIS TON UNIVERS  ✶"
+    let title = if state.choose {
+        "✶  BIG BANG : CHOISIS TON UNIVERS  ✶"
     } else {
         "✶  UNIVERS PARALLÈLES  ✶"
     };
@@ -196,19 +195,18 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, state: &PortalState, star
         .iter()
         .filter(|u| u.key_reward.is_some())
         .count();
-    let subtitle = if state.crunch {
-        let n = snap.crunches + 1;
-        let prod = fmt::short(snap.crunch_production_next);
+    let subtitle = if state.choose {
+        let gained = snap.particles_available;
         let long = format!(
-            "Big Crunch n°{n} · production ×{prod} · ses règles s'appliquent jusqu'au prochain Big Crunch"
+            "+{gained} particule(s) · Clés {keys}/{keys_total} · ses règles valent jusqu'au prochain Big Bang"
         );
         if long.chars().count() + 2 <= area.width as usize {
             long
         } else {
-            format!("Big Crunch n°{n} · production ×{prod} · règles valables tout le cycle")
+            format!("+{gained} particule(s) · Clés {keys}/{keys_total}")
         }
     } else {
-        format!("Clés obtenues : {keys}/{keys_total} · le choix se fait au Big Crunch [K]")
+        format!("Clés obtenues : {keys}/{keys_total} · le choix se fait au Big Bang")
     };
     centered_line(
         buf,
@@ -297,7 +295,7 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, state: &PortalState, star
             )
         } else {
             (
-                format!("Clé : {} Supernovas", def.key_goal),
+                format!("{} · Clé : {}", def.tier.label(), def.key_goal.text()),
                 def.reward_text.to_string(),
                 theme::MUTED,
             )
@@ -371,7 +369,7 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, state: &PortalState, star
     }
 
     // Aide.
-    let footer = if state.crunch {
+    let footer = if state.choose {
         "[←→] choisir   [Entrée] plonger dans ce portail   [Échap] annuler"
     } else {
         "[←→] parcourir   [V] / [Échap] fermer"

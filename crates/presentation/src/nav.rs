@@ -255,7 +255,7 @@ impl App {
             ScreenId::Cosmogony
         } else if ui.starmap.is_some() {
             ScreenId::StarMap
-        } else if ui.portal.is_some_and(|p| !p.crunch) {
+        } else if ui.portal.is_some_and(|p| !p.choose) {
             ScreenId::Universes
         } else {
             ScreenId::Foundry
@@ -268,7 +268,7 @@ impl App {
         let ui = &self.ui;
         ui.popup.is_some()
             || ui.event.is_some()
-            || ui.portal.is_some_and(|p| p.crunch)
+            || ui.portal.is_some_and(|p| p.choose)
             || ui.pseudo_input.is_some()
             || ui.options_armed
             || ui.cosmos_armed
@@ -290,7 +290,7 @@ impl App {
         ui.options_sync = false;
         ui.cosmos = None;
         ui.starmap = None;
-        if ui.portal.is_some_and(|p| !p.crunch) {
+        if ui.portal.is_some_and(|p| !p.choose) {
             ui.portal = None;
         }
     }
