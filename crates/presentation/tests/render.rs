@@ -2073,3 +2073,64 @@ fn the_header_shows_when_the_next_supernova_is_possible() {
     let text = render(&mut app, 120, 36);
     assert!(text.contains("Supernova dans 42s"), "{text}");
 }
+
+#[test]
+fn genesis_from_the_cosmogony_restarts_the_game_bigger() {
+    let mut save = advanced_save();
+    save.big_bangs = 3;
+    save.attractor = 7;
+    save.converged = true;
+    save.awakened = true;
+    save.total_all = 1e150;
+    let mut app = app_with(Some(save));
+    let mut t = 100.0;
+    app.set_time(t);
+    app.enter_game_now();
+    app.update(0.033);
+    let _ = render(&mut app, 160, 45);
+    app.on_intent(Intent::Cosmos);
+    // « Nouvelle Genèse » est juste sous le Big Bang.
+    app.on_intent(Intent::Down);
+    t += 1.0;
+    app.set_time(t);
+    let text = render(&mut app, 160, 45);
+    println!("{text}");
+    assert!(text.contains("NOUVELLE GENÈSE"), "{text}");
+    assert!(text.contains("Automate inné"), "{text}");
+    let sparks = app.snapshot().sparks_available;
+    assert!(sparks >= 25, "{sparks}");
+    app.on_intent(Intent::Buy);
+    let text = render(&mut app, 160, 45);
+    assert!(
+        text.contains("Entrée de nouveau pour déclencher la GENÈSE"),
+        "{text}"
+    );
+    app.on_intent(Intent::Buy);
+    let mut seen = false;
+    for i in 0..(9 * 30) {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        let (w, h) = if i % 3 == 0 { (80, 24) } else { (160, 45) };
+        seen |= render(&mut app, w, h).contains("Étincelles");
+    }
+    assert!(seen, "la séquence annonce les Étincelles");
+    let snap = app.snapshot();
+    assert_eq!((snap.genesis, snap.sparks, snap.big_bangs), (1, sparks, 0));
+    assert_eq!(snap.genesis_production, 10.0);
+    let text = render(&mut app, 160, 45);
+    assert!(text.contains("✦ G1"), "en-tête :\n{text}");
+
+    // L'Arbre s'achète tout de suite dans la Cosmogonie.
+    app.on_intent(Intent::Cosmos);
+    // L'Arbre est en bas : après la Genèse, les forges et l'Attracteur.
+    let index = 2 + app.snapshot().forges.len() + 7;
+    for _ in 0..index {
+        app.on_intent(Intent::Down);
+    }
+    app.on_intent(Intent::Buy);
+    app.update(0.033);
+    let snap = app.snapshot();
+    assert!(snap.genesis_nodes[0].owned, "Automate inné acquis");
+    assert!(snap.autobuy);
+}

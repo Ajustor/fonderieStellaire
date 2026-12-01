@@ -1437,6 +1437,21 @@ fn cosmos_entries(ctx: &Ctx) -> Vec<CosmosEntry> {
             Hit::OpenPage(Page::Cosmogony),
         );
     }
+    // La Genèse, juste sous la Cosmogonie, dès l'Éveil du Cosmos.
+    if s.genesis_available || s.genesis > 0 {
+        let status = if s.genesis_available {
+            format!("+{} ✦ à gagner", s.sparks_available)
+        } else {
+            format!("{} ✦ libres", s.sparks)
+        };
+        add(
+            '✦',
+            "Nouvelle Genèse",
+            status,
+            theme::GOLD,
+            Hit::OpenPage(Page::Genesis),
+        );
+    }
     if s.universes_unlocked {
         let keys = s.universes.iter().filter(|u| u.key).count();
         add(

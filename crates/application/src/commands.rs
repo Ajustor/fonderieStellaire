@@ -35,6 +35,10 @@ pub enum Command {
     StartResearch(LabId),
     /// Met en pause / relance un automatisme du Laboratoire.
     ToggleLab(LabId),
+    /// Nouvelle Genèse (après l'Éveil du Cosmos).
+    Genesis,
+    /// Achète un nœud de l'Arbre de la Genèse.
+    BuyGenesisNode(domain::GenesisNodeId),
     /// Big Bang vers un univers : les Big Crunch repartent de zéro contre des
     /// particules, l'univers règle tout le cycle suivant.
     BigBang(UniverseId),

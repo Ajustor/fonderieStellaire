@@ -32,6 +32,16 @@ pub struct TeaserView {
     pub particles_needed: u32,
 }
 
+/// Un nœud de l'Arbre de la Genèse.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GenesisNodeView {
+    pub id: domain::GenesisNodeId,
+    pub owned: bool,
+    /// Assez de Genèses pour l'acheter.
+    pub unlocked: bool,
+    pub affordable: bool,
+}
+
 /// Un générateur primordial et son état de forge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ForgeView {
@@ -310,6 +320,17 @@ pub struct GameSnapshot {
     pub progress: ProgressView,
     /// Big Bang et particules primordiales.
     pub big_bangs: u32,
+    /// Nouvelle Genèse : Genèses faites, Étincelles (disponibles, à gagner),
+    /// possible maintenant, multiplicateur de production, nœuds de l'Arbre,
+    /// début de la partie en cours (temps de jeu), meilleure partie.
+    pub genesis: u32,
+    pub sparks: u32,
+    pub sparks_available: u32,
+    pub genesis_available: bool,
+    pub genesis_production: f64,
+    pub genesis_nodes: Vec<GenesisNodeView>,
+    pub genesis_started: f64,
+    pub genesis_best: Option<f64>,
     pub particles: u32,
     pub particles_spendable: u32,
     /// Particules que rapporterait un Big Bang maintenant (0 si impossible).

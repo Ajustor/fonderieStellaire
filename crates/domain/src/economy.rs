@@ -83,6 +83,7 @@ pub enum ProductionSource {
     Constellations,
     Challenges,
     Achievements,
+    Genesis,
 }
 
 impl ProductionSource {
@@ -104,12 +105,13 @@ impl ProductionSource {
             ProductionSource::Constellations => "Constellations",
             ProductionSource::Challenges => "Défis réussis",
             ProductionSource::Achievements => "Succès",
+            ProductionSource::Genesis => "Genèse",
         }
     }
 }
 
 /// Nombre de sources de [`production_breakdown`].
-pub const SOURCES: usize = 16;
+pub const SOURCES: usize = 17;
 
 /// Détail du multiplicateur global hors tempête : chaque source et son
 /// facteur (1 : sans effet). Leur produit est [`permanent_multiplier`].
@@ -171,6 +173,7 @@ pub fn production_breakdown(
             P::Achievements,
             1.0 + ACHIEVEMENT_BONUS * state.achievements_unlocked() as f64,
         ),
+        (P::Genesis, state.genesis_production(catalog)),
     ]
 }
 

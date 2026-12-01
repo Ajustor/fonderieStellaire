@@ -370,6 +370,8 @@ impl GameService {
             Command::StartResearch(id) => self.state.start_research(&self.catalog, id, &mut ev),
             Command::ToggleLab(id) => self.state.toggle_lab(&self.catalog, id, &mut ev),
             Command::BigBang(next) => self.state.big_bang(&self.catalog, next, &mut ev),
+            Command::Genesis => self.state.genesis(&self.catalog, &mut ev),
+            Command::BuyGenesisNode(id) => self.state.buy_genesis_node(&self.catalog, id, &mut ev),
             Command::Forge(id) => self.state.forge(&self.catalog, id, &mut ev),
             Command::BuildAttractor => self.state.build_attractor(&self.catalog, &mut ev),
             Command::LaunchExpedition(system) => {
@@ -464,6 +466,7 @@ impl GameService {
                 DomainEvent::Supernova { .. }
                     | DomainEvent::BigCrunch { .. }
                     | DomainEvent::BigBang { .. }
+                    | DomainEvent::Genesis { .. }
             )
         });
         if prestige {
@@ -668,6 +671,21 @@ impl GameService {
             }));
         snap.entropy = st.entropy_factor(c);
         snap.big_bangs = st.big_bangs;
+        snap.genesis = st.genesis;
+        snap.sparks = st.sparks;
+        snap.sparks_available = st.sparks_available();
+        snap.genesis_available = st.can_genesis();
+        snap.genesis_production = st.genesis_production(c);
+        snap.genesis_started = st.genesis_started;
+        snap.genesis_best = st.genesis_best;
+        snap.genesis_nodes.clear();
+        snap.genesis_nodes
+            .extend(c.genesis.iter().map(|n| crate::snapshot::GenesisNodeView {
+                id: n.id,
+                owned: st.genesis_tree.get(n.id.index()).copied().unwrap_or(false),
+                unlocked: st.genesis >= n.requires,
+                affordable: st.can_buy_genesis_node(c, n.id),
+            }));
         snap.particles = st.particles;
         snap.particles_spendable = st.particles_spendable();
         snap.particles_available = st.particles_available(c);

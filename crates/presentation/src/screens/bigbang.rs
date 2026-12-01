@@ -53,6 +53,8 @@ pub struct BangSequence {
     pub committed: bool,
     /// Univers choisi : il règle tout le cycle suivant.
     pub universe: domain::UniverseId,
+    /// Nouvelle Genèse (Étincelles gagnées) au lieu d'un Big Bang.
+    pub genesis: bool,
 }
 
 impl BangSequence {
@@ -64,6 +66,7 @@ impl BangSequence {
             prod_after,
             committed: false,
             universe: domain::UniverseId::ORIGIN,
+            genesis: false,
         }
     }
 
@@ -245,7 +248,7 @@ impl BangSequence {
         }
 
         // « BIG BANG » qui se décrypte, aux couleurs du spectre.
-        let text = "BIG BANG";
+        let text = if self.genesis { "GENÈSE" } else { "BIG BANG" };
         let tp = ((t - TEXT_AT) / 0.9).clamp(0.0, 1.0);
         let cyu = area.y + area.height / 2;
         if t >= TEXT_AT {
@@ -298,14 +301,24 @@ impl BangSequence {
         let cp = ((t - COUNT_AT) / 0.9).clamp(0.0, 1.0);
         if t >= COUNT_AT {
             let shown = (self.gained as f64 * ease_out_cubic(cp)).round() as u32;
-            let line = format!(
-                "+{shown} particule{} primordiale{} ✷  ·  production ×{}",
-                if self.gained > 1 { "s" } else { "" },
-                if self.gained > 1 { "s" } else { "" },
-                fmt::short(self.prod_after)
-            );
+            let s = if self.gained > 1 { "s" } else { "" };
+            let line = if self.genesis {
+                format!(
+                    "+{shown} Étincelle{s} ✦  ·  production ×{} pour toujours",
+                    fmt::short(self.prod_after)
+                )
+            } else {
+                format!(
+                    "+{shown} particule{s} primordiale{s} ✷  ·  production ×{}",
+                    fmt::short(self.prod_after)
+                )
+            };
             centered(buf, area, cyu + 3, &line, theme::bold(theme::CYAN));
-            let sub = "Un nouvel univers est né : tout recommence, en plus grand.";
+            let sub = if self.genesis {
+                "Le cosmos renaît de ses cendres : toute la partie recommence, en plus grand."
+            } else {
+                "Un nouvel univers est né : tout recommence, en plus grand."
+            };
             let c = theme::MUTED.lerp(theme::WHITE, 0.4 * (1.0 - cp));
             centered(buf, area, cyu + 5, sub, theme::bold(c));
         }

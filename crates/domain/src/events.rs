@@ -6,6 +6,7 @@ use crate::challenge::{ChallengeId, Restriction};
 use crate::comet::{CometKind, CometReward};
 use crate::constellation::ConstellationId;
 use crate::generator::GeneratorId;
+use crate::genesis::GenesisNodeId;
 use crate::lab::LabId;
 use crate::perk::PerkId;
 use crate::universe::UniverseId;
@@ -35,6 +36,8 @@ pub enum PurchaseTarget {
     Structure(usize),
     /// Lancer l'Éveil du Cosmos.
     Awakening,
+    /// Nœud de l'Arbre de la Genèse.
+    GenesisNode(GenesisNodeId),
 }
 
 /// Ce que devient une relique trouvée.
@@ -268,6 +271,17 @@ pub enum DomainEvent {
     OfflineGains {
         seconds: f64,
         amount: f64,
+    },
+    /// Nouvelle Genèse : la partie repart de zéro.
+    Genesis {
+        genesis: u32,
+        sparks_gained: u32,
+    },
+    /// Genèse demandée avant l'Éveil du Cosmos.
+    GenesisUnavailable,
+    /// Un nœud de l'Arbre de la Genèse est acquis.
+    GenesisNodeBought {
+        node: GenesisNodeId,
     },
     /// Automatismes joués pendant l'absence (résumé).
     OfflineAutomation {

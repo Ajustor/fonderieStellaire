@@ -27,6 +27,7 @@ pub const COSMOGONY: usize = 14;
 pub const RELICS: usize = 15;
 pub const MEGA: usize = 16;
 pub const MAP: usize = 17;
+pub const GENESIS: usize = 19;
 
 /// Largeur du bouton d'action des cartes.
 const ACTION_W: u16 = 13;
@@ -41,6 +42,7 @@ pub fn page_title(p: Page) -> &'static str {
         Page::Challenges => "Défis",
         Page::Lab => "Laboratoire",
         Page::Cosmogony => "Cosmogonie",
+        Page::Genesis => "Nouvelle Genèse",
         Page::StarMap => "Carte stellaire",
         Page::Relics => "Reliques",
         Page::Mega => "Mégastructures",
@@ -54,6 +56,7 @@ pub fn page_screen(p: Page) -> usize {
         Page::Challenges => CHALLENGES,
         Page::Lab => LAB,
         Page::Cosmogony => COSMOGONY,
+        Page::Genesis => GENESIS,
         Page::StarMap => MAP,
         Page::Relics => RELICS,
         Page::Mega => MEGA,
@@ -289,7 +292,8 @@ pub fn render_page(
         Page::Daily => daily_rows(ctx, area, today),
         Page::Challenges => challenge_rows(ctx, area),
         Page::Lab => lab_rows(ctx, area),
-        Page::Cosmogony => cosmogony_rows(ctx, area),
+        Page::Cosmogony => cosmogony_rows(ctx, area, false),
+        Page::Genesis => cosmogony_rows(ctx, area, true),
         Page::StarMap => {
             render_map(buf, area, ctx, vis, m);
             return;
@@ -538,24 +542,46 @@ fn lab_rows(ctx: &Ctx, area: Rect) -> Vec<Row> {
     rows
 }
 
-fn cosmogony_rows(ctx: &Ctx, area: Rect) -> Vec<Row> {
+/// Cosmogonie (Big Bang, forges, Attracteur) ou page de la Genèse (Genèse
+/// et Arbre) : les mêmes lignes, partagées entre les deux pages.
+fn cosmogony_rows(ctx: &Ctx, area: Rect, genesis: bool) -> Vec<Row> {
     let snap = ctx.snap;
     let full = area.width.saturating_sub(3) as usize;
     let w = body_width(area);
-    let mut rows = vec![Row::Text(clean(
-        rgb_lines(cosmogony::head_lines(ctx, 400)),
-        full,
-    ))];
+    let head = if genesis {
+        vec![(
+            format!(
+                "Genèses : {} · Étincelles libres : {} ✦ · production ×{}",
+                snap.genesis,
+                snap.sparks,
+                crate::fmt::short(snap.genesis_production)
+            ),
+            theme::CYAN,
+        )]
+    } else {
+        cosmogony::head_lines(ctx, 400)
+    };
+    let mut rows = vec![Row::Text(clean(rgb_lines(head), full))];
     let n = cosmogony::item_count(ctx);
     let mut last_section = "";
     for i in 0..n {
         let Some(item) = cosmogony::item_at(ctx, i) else {
             continue;
         };
+        if matches!(item, CosmosItem::Genesis | CosmosItem::Node(_)) != genesis {
+            continue;
+        }
         let section = match item {
             CosmosItem::BigBang => "BIG BANG",
             CosmosItem::Forge(_) => "FORGE PRIMORDIALE",
             CosmosItem::Stage(_) => "GRAND ATTRACTEUR",
+            CosmosItem::Genesis => "NOUVELLE GENÈSE",
+            CosmosItem::Node(n) => ctx
+                .catalog
+                .genesis
+                .get(n)
+                .map(|d| d.branch.label())
+                .unwrap_or(""),
         };
         if section != last_section {
             rows.push(Row::Header(section.to_string(), theme::GOLD));
@@ -595,6 +621,27 @@ fn cosmogony_rows(ctx: &Ctx, area: Rect) -> Vec<Row> {
                 action("", "en chantier", theme::CYAN, None)
             }
             CosmosItem::Stage(_) => action("", "plus tard", theme::GREY, None),
+            CosmosItem::Genesis if snap.genesis_available => action(
+                &format!("+{} ✦", snap.sparks_available),
+                "Genèse",
+                theme::GOLD,
+                Some(Hit::Ask(Confirm::Genesis)),
+            ),
+            CosmosItem::Genesis => action("", "après l'Éveil", theme::GREY, None),
+            CosmosItem::Node(n) => match (snap.genesis_nodes.get(n), ctx.catalog.genesis.get(n)) {
+                (Some(v), _) if v.owned => action("", "✓ acquis", theme::GREEN, None),
+                (Some(v), Some(d)) if !v.unlocked => {
+                    action("", &format!("Genèse {}", d.requires), theme::GREY, None)
+                }
+                (Some(v), Some(d)) if v.affordable => action(
+                    &format!("{} ✦", d.cost),
+                    "Acquérir",
+                    theme::GOLD,
+                    Some(Hit::Cosmogony(i)),
+                ),
+                (_, Some(d)) => action(&format!("{} ✦", d.cost), "Acquérir", theme::GREY, None),
+                _ => action("", "", theme::GREY, None),
+            },
         };
         rows.push(Row::Card {
             title: (
@@ -1154,6 +1201,21 @@ fn confirm_text(ctx: &Ctx, c: Confirm) -> (String, Vec<(String, Rgb)>, &'static 
                 ),
             ],
             "glisser pour le Big Bang",
+            theme::GOLD,
+        ),
+        Confirm::Genesis => (
+            "✦ NOUVELLE GENÈSE".into(),
+            vec![
+                (
+                    format!("Étincelles gagnées : +{}", snap.sparks_available),
+                    theme::GOLD,
+                ),
+                (
+                    "Toute la partie recommence (Actes I à IV). Succès, statistiques et Arbre de la Genèse restent.".into(),
+                    theme::MUTED,
+                ),
+            ],
+            "glisser pour la Genèse",
             theme::GOLD,
         ),
         Confirm::NewGame => (

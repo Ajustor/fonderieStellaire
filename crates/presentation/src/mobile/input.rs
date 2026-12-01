@@ -627,6 +627,15 @@ impl App {
                     m.page = None;
                 }
             }
+            Confirm::Genesis => {
+                let ctx_index = self.genesis_cosmos_index();
+                self.ui.cosmos_sel = ctx_index;
+                self.ui.cosmos_armed = true;
+                self.cosmos_action();
+                if let Some(m) = self.mobile_mut() {
+                    m.page = None;
+                }
+            }
             Confirm::NewGame => {
                 self.ui.wipe_at = Some(self.now);
                 if let Some(m) = self.mobile_mut() {

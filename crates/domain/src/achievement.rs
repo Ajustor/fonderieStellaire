@@ -77,6 +77,10 @@ pub enum AchievementCondition {
     ExoticTotal(f64),
     /// Défis du jour terminés (récompense touchée).
     DailyWins(u32),
+    /// Genèses déclenchées.
+    Genesis(u32),
+    /// Une partie terminée par une Genèse en moins de ce temps de jeu (s).
+    GenesisWithin(f64),
 }
 
 /// Données nécessaires pour évaluer une condition de succès.
@@ -115,6 +119,9 @@ pub struct AchievementContext<'a> {
     pub shards: u32,
     pub exotic_total: f64,
     pub daily_wins: u32,
+    pub genesis: u32,
+    /// Partie la plus courte terminée par une Genèse (temps de jeu).
+    pub genesis_best: Option<f64>,
 }
 
 impl AchievementCondition {
@@ -161,6 +168,10 @@ impl AchievementCondition {
             AchievementCondition::Shards(n) => ctx.shards >= n,
             AchievementCondition::ExoticTotal(v) => ctx.exotic_total >= v,
             AchievementCondition::DailyWins(n) => ctx.daily_wins >= n,
+            AchievementCondition::Genesis(n) => ctx.genesis >= n,
+            AchievementCondition::GenesisWithin(secs) => {
+                ctx.genesis_best.is_some_and(|b| b <= secs)
+            }
         }
     }
 }
@@ -213,6 +224,8 @@ mod tests {
             shards: 0,
             exotic_total: 0.0,
             daily_wins: 0,
+            genesis: 0,
+            genesis_best: None,
         }
     }
 
