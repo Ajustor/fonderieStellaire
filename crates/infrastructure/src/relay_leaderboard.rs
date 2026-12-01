@@ -40,6 +40,7 @@ struct LocalState {
 
 #[derive(Serialize)]
 struct CardJson<'a> {
+    genesis: u32,
     act: u8,
     progress: f64,
     total_log: f64,
@@ -67,6 +68,7 @@ struct EntryJson {
     rank: u32,
     pseudo: String,
     me: bool,
+    genesis: u32,
     act: u8,
     progress: f64,
     total_log: f64,
@@ -93,6 +95,7 @@ impl From<EntryJson> for Entry {
             rank: e.rank,
             pseudo: e.pseudo,
             me: e.me,
+            genesis: e.genesis,
             act: e.act,
             progress: e.progress,
             total_log: e.total_log,
@@ -109,6 +112,7 @@ impl From<EntryJson> for Entry {
 /// Corps JSON d'une fiche (exactement les octets signés).
 pub fn card_json(card: &ScoreCard) -> Vec<u8> {
     let json = CardJson {
+        genesis: card.genesis,
         act: card.act,
         progress: card.progress,
         total_log: card.total_log,
@@ -450,6 +454,7 @@ mod tests {
     #[test]
     fn card_json_is_what_the_relay_reads() {
         let card = ScoreCard {
+            genesis: 0,
             act: 2,
             progress: 0.5,
             total_log: 9.0,

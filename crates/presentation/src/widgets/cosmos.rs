@@ -28,22 +28,45 @@ pub enum CosmosItem {
     Forge(usize),
     /// Étape du Grand Attracteur.
     Stage(usize),
+    /// Nouvelle Genèse.
+    Genesis,
+    /// Nœud de l'Arbre de la Genèse.
+    Node(usize),
+}
+
+/// La Genèse apparaît après l'Éveil du Cosmos, puis pour toujours.
+pub fn genesis_visible(ctx: &Ctx) -> bool {
+    ctx.snap.genesis_available || ctx.snap.genesis > 0
 }
 
 pub fn item_count(ctx: &Ctx) -> usize {
-    1 + ctx.snap.forges.len() + ctx.catalog.attractor.len()
+    let genesis = if genesis_visible(ctx) {
+        1 + ctx.catalog.genesis.len()
+    } else {
+        0
+    };
+    1 + ctx.snap.forges.len() + ctx.catalog.attractor.len() + genesis
 }
 
 pub fn item_at(ctx: &Ctx, index: usize) -> Option<CosmosItem> {
     let forges = ctx.snap.forges.len();
+    let stages = ctx.catalog.attractor.len();
+    let genesis_at = 1 + forges + stages;
     match index {
         0 => Some(CosmosItem::BigBang),
         i if i <= forges => Some(CosmosItem::Forge(i - 1)),
-        i if i - 1 - forges < ctx.catalog.attractor.len() => {
-            Some(CosmosItem::Stage(i - 1 - forges))
+        i if i < genesis_at => Some(CosmosItem::Stage(i - 1 - forges)),
+        i if i == genesis_at && genesis_visible(ctx) => Some(CosmosItem::Genesis),
+        i if genesis_visible(ctx) && i - genesis_at - 1 < ctx.catalog.genesis.len() => {
+            Some(CosmosItem::Node(i - genesis_at - 1))
         }
         _ => None,
     }
+}
+
+/// Index de la ligne « Nouvelle Genèse ».
+pub fn genesis_index(ctx: &Ctx) -> usize {
+    1 + ctx.snap.forges.len() + ctx.catalog.attractor.len()
 }
 
 enum Row {
@@ -124,6 +147,40 @@ pub(crate) fn describe(ctx: &Ctx, item: CosmosItem) -> (char, String, String, Rg
             let symbol = if done { '◆' } else { '◇' };
             (symbol, stage.name.to_string(), st, color, done)
         }
+        CosmosItem::Genesis => {
+            let (st, color) = if snap.genesis_available {
+                (format!("+{} ✦", snap.sparks_available), theme::GOLD)
+            } else {
+                ("après l'Éveil".to_string(), theme::GREY)
+            };
+            let name = if snap.genesis > 0 {
+                format!(
+                    "Nouvelle Genèse (Genèse {} faite{})",
+                    snap.genesis,
+                    plural(snap.genesis)
+                )
+            } else {
+                "Nouvelle Genèse".to_string()
+            };
+            ('✦', name, st, color, false)
+        }
+        CosmosItem::Node(i) => {
+            let (Some(def), Some(v)) = (ctx.catalog.genesis.get(i), snap.genesis_nodes.get(i))
+            else {
+                return (' ', String::new(), String::new(), theme::GREY, false);
+            };
+            let (st, color) = if v.owned {
+                ("● acquis".to_string(), theme::GREEN)
+            } else if !v.unlocked {
+                (format!("Genèse {}", def.requires), theme::GREY)
+            } else if v.affordable {
+                (format!("{} ✦", def.cost), theme::GOLD)
+            } else {
+                (format!("{} ✦", def.cost), theme::GREY)
+            };
+            let symbol = if v.owned { '◆' } else { '◇' };
+            (symbol, def.name.to_string(), st, color, v.owned)
+        }
     }
 }
 
@@ -136,9 +193,9 @@ pub(crate) fn detail(ctx: &Ctx, item: CosmosItem, armed: bool) -> Vec<(String, R
             out.push((
                 format!(
                     "Remet à zéro les Big Crunch et tout le niveau Supernova contre des particules \
-                     primordiales {PARTICLE}, une par tranche de 5 Big Crunch : production ×10 et +25 % de \
-                     fragments chacune, \
-                     pour toujours. Laboratoire, Clés d'univers, forges et Grand Attracteur sont conservés."
+                     primordiales {PARTICLE}, 3 pour 10 Big Crunch : production ×10 et +25 % de \
+                     fragments chacune, pour toujours, puis choisis l'univers du cycle suivant. \
+                     Laboratoire, Clés d'univers, forges et Grand Attracteur sont conservés."
                 ),
                 theme::CYAN,
             ));
@@ -150,7 +207,7 @@ pub(crate) fn detail(ctx: &Ctx, item: CosmosItem, armed: bool) -> Vec<(String, R
             } else if snap.bigbang_available {
                 (
                     format!(
-                        "[Entrée] déclencher : +{} particule{} (une par tranche de 5 Big Crunch).",
+                        "[Entrée] déclencher : +{} particule{} (3 pour 10 Big Crunch).",
                         snap.particles_available,
                         plural(snap.particles_available)
                     ),
@@ -159,7 +216,7 @@ pub(crate) fn detail(ctx: &Ctx, item: CosmosItem, armed: bool) -> Vec<(String, R
             } else {
                 (
                     format!(
-                        "Il faut {} Big Crunch ({}/{}) : une particule par tranche de 5.",
+                        "Il faut {} Big Crunch ({}/{}) : 3 particules pour 10.",
                         snap.bigbang_needed, snap.crunches, snap.bigbang_needed
                     ),
                     theme::GREY,
@@ -267,6 +324,74 @@ pub(crate) fn detail(ctx: &Ctx, item: CosmosItem, armed: bool) -> Vec<(String, R
                 )
             });
         }
+        CosmosItem::Genesis => {
+            out.push((
+                "Toute la partie recommence, Actes I à IV, contre des Étincelles ✦ à dépenser dans \
+                 l'Arbre de la Genèse. Chaque Genèse multiplie aussi la production par 10 et les \
+                 fragments par 2, pour toujours. Succès, statistiques et Arbre sont gardés."
+                    .to_string(),
+                theme::CYAN,
+            ));
+            out.push(if snap.genesis_available && armed {
+                (
+                    "Entrée de nouveau pour déclencher la GENÈSE !".to_string(),
+                    theme::ORANGE,
+                )
+            } else if snap.genesis_available {
+                (
+                    format!(
+                        "[Entrée] déclencher : +{} Étincelle{} ✦ (10, +1 par Clé, par 2 mégastructures, par 10 chiffres de poussière).",
+                        snap.sparks_available,
+                        plural(snap.sparks_available)
+                    ),
+                    theme::GOLD,
+                )
+            } else {
+                (
+                    "Possible une fois le Cosmos éveillé (fin de l'Acte IV).".to_string(),
+                    theme::GREY,
+                )
+            });
+        }
+        CosmosItem::Node(i) => {
+            let (Some(def), Some(v)) = (ctx.catalog.genesis.get(i), snap.genesis_nodes.get(i))
+            else {
+                return out;
+            };
+            out.push((def.description.to_string(), theme::CYAN));
+            out.push(if v.owned {
+                (
+                    "Acquis : actif dans toutes les parties.".to_string(),
+                    theme::GREEN,
+                )
+            } else if !v.unlocked {
+                (
+                    format!(
+                        "S'ouvre à la Genèse {} ({}/{}).",
+                        def.requires, snap.genesis, def.requires
+                    ),
+                    theme::GREY,
+                )
+            } else if v.affordable {
+                (
+                    format!(
+                        "[Entrée] acquérir : {} Étincelle{} ✦ (il t'en reste {}).",
+                        def.cost,
+                        plural(def.cost),
+                        snap.sparks
+                    ),
+                    theme::GOLD,
+                )
+            } else {
+                (
+                    format!(
+                        "Il faut {} Étincelles ✦ ({} disponibles).",
+                        def.cost, snap.sparks
+                    ),
+                    theme::GREY,
+                )
+            });
+        }
     }
     out
 }
@@ -358,6 +483,21 @@ pub fn render(
         "GRAND ATTRACTEUR · une étape à la fois, en temps réel",
     ));
     rows.extend((0..ctx.catalog.attractor.len()).map(|i| Row::Item(1 + snap.forges.len() + i)));
+    if genesis_visible(ctx) {
+        let g = genesis_index(ctx);
+        rows.push(Row::Header(
+            "NOUVELLE GENÈSE · toute la partie recommence, en plus grand",
+        ));
+        rows.push(Row::Item(g));
+        let mut branch = None;
+        for (i, n) in ctx.catalog.genesis.iter().enumerate() {
+            if branch != Some(n.branch) {
+                branch = Some(n.branch);
+                rows.push(Row::Header(n.branch.label()));
+            }
+            rows.push(Row::Item(g + 1 + i));
+        }
+    }
 
     // bordures + en-tête + blanc + liste + séparateur + détail + pied
     let chrome = 2 + head.len() as u16 + 1 + 1 + detail_h + 1;
@@ -423,7 +563,9 @@ pub fn render(
                     right,
                 );
                 // Le Big Bang disponible brille de toutes les couleurs.
-                let sym_color = if item == CosmosItem::BigBang && snap.bigbang_available {
+                let sym_color = if (item == CosmosItem::BigBang && snap.bigbang_available)
+                    || (item == CosmosItem::Genesis && snap.genesis_available)
+                {
                     gradient_cyclic(&SPECTRUM, ctx.now * 0.5)
                 } else {
                     color

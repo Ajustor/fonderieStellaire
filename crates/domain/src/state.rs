@@ -21,6 +21,9 @@ use crate::economy;
 use crate::events::RelicOutcome;
 use crate::events::{DomainEvent, PurchaseTarget};
 use crate::generator::{milestones_crossed, BuyMode, GeneratorId};
+use crate::genesis::{
+    sparks_for, GenesisEffect, GenesisNodeId, GENESIS_FRAGMENTS, GENESIS_PRODUCTION,
+};
 use crate::lab::{LabEffect, LabId};
 use crate::megastructure::{self, GridEffects, StructureKind};
 use crate::perk::{PerkEffect, PerkId};
@@ -28,7 +31,7 @@ use crate::prestige::{fragment_divisor, fragments_for};
 use crate::relic::{roll_rarity, RelicEffect, RelicId, RelicSet};
 use crate::stardust::Stardust;
 use crate::starmap::{self, StarMap, SystemKind, BASE_FLEETS};
-use crate::universe::{KeyGoal, KeyReward, UniverseId, UniverseRules, ENTROPY_FLOOR};
+use crate::universe::{KeyGoal, KeyReward, Tier, UniverseId, UniverseRules, ENTROPY_FLOOR};
 use crate::upgrade::{Effect, UpgradeId};
 
 /// Intervalle entre deux vérifications de succès.
@@ -190,6 +193,15 @@ pub struct GameState {
     /// Mode d'achat choisi par le joueur (×1, ×10…) : l'automate le suit.
     /// Réglage d'interface, non sauvegardé.
     pub autobuy_mode: BuyMode,
+    /// Nouvelle Genèse : Genèses faites, Étincelles disponibles, nœuds de
+    /// l'Arbre achetés, début de la partie en cours (temps de jeu et
+    /// poussière totale), partie la plus courte terminée par une Genèse.
+    pub genesis: u32,
+    pub sparks: u32,
+    pub genesis_tree: Vec<bool>,
+    pub genesis_started: f64,
+    pub genesis_total_start: f64,
+    pub genesis_best: Option<f64>,
     autobuy_timer: f64,
     achievement_timer: f64,
     /// `play_time` de la dernière récolte « touche maintenue » acceptée.
@@ -272,6 +284,12 @@ impl GameState {
             constellations: Vec::new(),
             revealed: Vec::new(),
             autobuy_mode: BuyMode::One,
+            genesis: 0,
+            sparks: 0,
+            genesis_tree: Vec::new(),
+            genesis_started: 0.0,
+            genesis_total_start: 0.0,
+            genesis_best: None,
             autobuy_timer: 0.0,
             achievement_timer: 0.0,
             last_hold_harvest: f64::NEG_INFINITY,
@@ -293,6 +311,7 @@ impl GameState {
         self.challenges_done.resize(catalog.challenges.len(), false);
         self.lab.resize(catalog.lab.len(), false);
         self.universe_keys.resize(catalog.universes.len(), false);
+        self.genesis_tree.resize(catalog.genesis.len(), false);
         if self.universe.index() >= catalog.universes.len() {
             self.universe = UniverseId::ORIGIN;
         }
@@ -583,7 +602,7 @@ impl GameState {
 
     /// Choisir son univers est-il possible ? (10 Big Crunch, ou déjà un Big Bang)
     pub fn universes_unlocked(&self) -> bool {
-        self.crunches >= UNIVERSES_UNLOCK_CRUNCHES || self.big_bangs > 0
+        self.crunches >= UNIVERSES_UNLOCK_CRUNCHES || self.big_bangs > 0 || self.genesis > 0
     }
 
     /// Facteur d'entropie du cycle en cours (1 = aucune perte).
@@ -634,6 +653,7 @@ impl GameState {
                 KeyReward::Fragments(f) => Some(f),
                 _ => None,
             })
+            * self.genesis_fragments(catalog)
             * self
                 .lab_effects(catalog)
                 .filter_map(|e| match e {
@@ -778,15 +798,23 @@ impl GameState {
                 _ => None,
             })
             .fold((1.0, 0.0), |(f, c), (kf, kc)| (f * kf, c + kc));
+        let (genesis_hours, genesis_rate) = self
+            .genesis_effects(catalog)
+            .filter_map(|e| match e {
+                GenesisEffect::Offline { hours, rate } => Some((hours, rate)),
+                _ => None,
+            })
+            .fold((0.0, 0.0), |(h, r), (gh, gr)| (h + gh, r + gr));
         (
-            rate * self.rules(catalog).offline * key_factor,
-            cap + extra_hours * 3600.0 + key_cap,
+            (rate + genesis_rate) * self.rules(catalog).offline * key_factor,
+            cap + (extra_hours + genesis_hours) * 3600.0 + key_cap,
         )
     }
 
     /// Vrai si l'automate d'achat a été acheté.
     pub fn autobuy_unlocked(&self, catalog: &Catalog) -> bool {
         self.has_perk_effect(catalog, |e| matches!(e, PerkEffect::AutoBuyer))
+            || self.genesis_autobuy(catalog)
     }
 
     /// Coût réel de `n` exemplaires (remises comprises).
@@ -1314,6 +1342,201 @@ impl GameState {
             .collect();
     }
 
+    /// Effets des nœuds achetés dans l'Arbre de la Genèse.
+    pub fn genesis_effects<'a>(
+        &'a self,
+        catalog: &'a Catalog,
+    ) -> impl Iterator<Item = GenesisEffect> + 'a {
+        catalog
+            .genesis
+            .iter()
+            .filter(|n| {
+                self.genesis_tree
+                    .get(n.id.index())
+                    .copied()
+                    .unwrap_or(false)
+            })
+            .map(|n| n.effect)
+    }
+
+    fn genesis_product(&self, catalog: &Catalog, f: impl Fn(GenesisEffect) -> Option<f64>) -> f64 {
+        self.genesis_effects(catalog).filter_map(f).product()
+    }
+
+    fn genesis_has(&self, catalog: &Catalog, f: impl Fn(GenesisEffect) -> bool) -> bool {
+        self.genesis_effects(catalog).any(f)
+    }
+
+    fn genesis_autobuy(&self, catalog: &Catalog) -> bool {
+        self.genesis_has(catalog, |e| e == GenesisEffect::AutoBuy)
+    }
+
+    fn genesis_head_start(&self, catalog: &Catalog) -> u32 {
+        self.genesis_effects(catalog)
+            .filter_map(|e| match e {
+                GenesisEffect::HeadStart(n) => Some(n),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Multiplicateur de production de la Genèse : ×10 par Genèse, nœuds compris.
+    pub fn genesis_production(&self, catalog: &Catalog) -> f64 {
+        GENESIS_PRODUCTION.powi(self.genesis as i32)
+            * self.genesis_product(catalog, |e| match e {
+                GenesisEffect::Production(f) => Some(f),
+                _ => None,
+            })
+    }
+
+    /// Multiplicateur de fragments de la Genèse : ×2 par Genèse, nœuds compris.
+    pub fn genesis_fragments(&self, catalog: &Catalog) -> f64 {
+        GENESIS_FRAGMENTS.powi(self.genesis as i32)
+            * self.genesis_product(catalog, |e| match e {
+                GenesisEffect::Fragments(f) => Some(f),
+                _ => None,
+            })
+    }
+
+    /// La Genèse est-elle possible ? (Cosmos éveillé, aucun Défi en cours)
+    pub fn can_genesis(&self) -> bool {
+        self.awakened && self.challenge.is_none()
+    }
+
+    /// Étincelles que rapporterait une Genèse maintenant.
+    pub fn sparks_available(&self) -> u32 {
+        if !self.can_genesis() {
+            return 0;
+        }
+        sparks_for(
+            self.universe_keys.iter().filter(|&&k| k).count(),
+            self.structures_built(),
+            self.total_all - self.genesis_total_start,
+        )
+    }
+
+    /// Un nœud de l'Arbre peut-il être acheté ?
+    pub fn can_buy_genesis_node(&self, catalog: &Catalog, id: GenesisNodeId) -> bool {
+        catalog.genesis_node(id).is_some_and(|n| {
+            !self.genesis_tree.get(id.index()).copied().unwrap_or(true)
+                && self.genesis >= n.requires
+                && self.sparks >= n.cost
+        })
+    }
+
+    pub fn buy_genesis_node(
+        &mut self,
+        catalog: &Catalog,
+        id: GenesisNodeId,
+        events: &mut Vec<DomainEvent>,
+    ) {
+        if !self.can_buy_genesis_node(catalog, id) {
+            events.push(DomainEvent::PurchaseFailed {
+                target: PurchaseTarget::GenesisNode(id),
+            });
+            return;
+        }
+        let cost = catalog.genesis_node(id).map(|n| n.cost).unwrap_or(0);
+        self.sparks -= cost;
+        self.genesis_tree[id.index()] = true;
+        events.push(DomainEvent::GenesisNodeBought { node: id });
+        // Un nœud de départ sert tout de suite dans la partie en cours.
+        self.apply_genesis_start(catalog);
+    }
+
+    /// Nouvelle Genèse : toute la partie repart de zéro contre des Étincelles.
+    /// Restent : succès, statistiques, Défi du jour, l'Arbre et le compteur de
+    /// Genèses ; puis les nœuds achetés remettent ce qu'ils promettent.
+    pub fn genesis(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
+        if !self.can_genesis() {
+            events.push(DomainEvent::GenesisUnavailable);
+            return;
+        }
+        let gained = self.sparks_available();
+        let length = self.play_time - self.genesis_started;
+        let mut next = GameState::new(catalog);
+        // Ce qui traverse les Genèses.
+        next.achievements = std::mem::take(&mut self.achievements);
+        next.total_all = self.total_all;
+        next.clicks = self.clicks;
+        next.meteors_caught = self.meteors_caught;
+        next.golden_caught = self.golden_caught;
+        next.black_caught = self.black_caught;
+        next.play_time = self.play_time;
+        next.crunches_total = self.crunches_total;
+        next.expeditions_launched = self.expeditions_launched;
+        next.events_resolved = self.events_resolved;
+        next.daily_day = self.daily_day;
+        next.daily_best = self.daily_best;
+        next.daily_rewarded = self.daily_rewarded;
+        next.daily_wins = self.daily_wins;
+        next.best_production = self.best_production;
+        next.milestones = self.milestones;
+        next.autobuy_mode = self.autobuy_mode;
+        next.genesis = self.genesis + 1;
+        next.sparks = self.sparks + gained;
+        next.genesis_started = self.play_time;
+        next.genesis_total_start = self.total_all;
+        next.genesis_best = Some(self.genesis_best.map_or(length, |b| b.min(length)));
+        next.run_started = self.play_time;
+        // Ce que l'Arbre garde de la partie qui s'achève.
+        if self.genesis_has(catalog, |e| e == GenesisEffect::EasyKeys) {
+            for u in catalog.universes.iter().filter(|u| u.tier == Tier::Easy) {
+                next.universe_keys[u.id.index()] = self.has_universe_key(u.id);
+            }
+        }
+        if self.genesis_has(catalog, |e| e == GenesisEffect::StarMap) && self.map_seed != 0 {
+            next.map_seed = self.map_seed;
+            next.map = self.map.clone();
+            next.explored = std::mem::take(&mut self.explored);
+        }
+        if self.genesis_has(catalog, |e| e == GenesisEffect::Relics) {
+            next.relics = std::mem::take(&mut self.relics);
+            next.equipped = std::mem::take(&mut self.equipped);
+            next.shards = self.shards;
+        }
+        next.genesis_tree = std::mem::take(&mut self.genesis_tree);
+        *self = next;
+        self.normalize(catalog);
+        self.apply_genesis_start(catalog);
+        events.push(DomainEvent::Genesis {
+            genesis: self.genesis,
+            sparks_gained: gained,
+        });
+        self.check_achievements(catalog, events);
+    }
+
+    /// Ce que les nœuds de départ donnent (au début d'une partie, ou dès leur
+    /// achat) : sans effet s'ils sont déjà en place.
+    fn apply_genesis_start(&mut self, catalog: &Catalog) {
+        let effects: Vec<GenesisEffect> = self.genesis_effects(catalog).collect();
+        for e in effects {
+            match e {
+                GenesisEffect::AutoBuy => self.autobuy = true,
+                GenesisEffect::AutoSupernova => {
+                    if let Some(l) = catalog
+                        .lab
+                        .iter()
+                        .find(|l| l.effect == LabEffect::AutoSupernova)
+                    {
+                        self.lab[l.id.index()] = true;
+                    }
+                }
+                GenesisEffect::Particles(n) => self.particles = self.particles.max(n),
+                GenesisEffect::HeadStart(n) => self.supernovas = self.supernovas.max(n),
+                GenesisEffect::Laboratory(n) => {
+                    let mut nodes: Vec<_> = catalog.lab.iter().collect();
+                    nodes.sort_by_key(|l| l.cost);
+                    for l in nodes.into_iter().take(n) {
+                        self.lab[l.id.index()] = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Les automatismes tournent-ils pendant l'absence ? (achat automatique
     /// actif et Supernova automatique, hors univers « Silence »)
     pub fn offline_automation_active(&self, catalog: &Catalog) -> bool {
@@ -1486,7 +1709,7 @@ impl GameState {
         let keep_atelier = self.lab_owned_effect(catalog, LabEffect::KeepAtelier);
         if !keep_atelier {
             self.perks.iter_mut().for_each(|p| *p = false);
-            self.autobuy = false;
+            self.autobuy = self.autobuy && self.genesis_autobuy(catalog);
         }
         self.constellations.iter_mut().for_each(|l| *l = 0);
         if !self.lab_owned_effect(catalog, LabEffect::KeepChallenges) {
@@ -1501,7 +1724,8 @@ impl GameState {
                 _ => None,
             })
             .max()
-            .unwrap_or(0);
+            .unwrap_or(0)
+            .max(self.genesis_head_start(catalog));
         // On reste dans l'univers en cours : il se choisit au Big Bang.
         self.universe_crunches += 1;
         self.reset_run(catalog);
@@ -1619,7 +1843,7 @@ impl GameState {
         self.fragments_this_run = 0.0;
         if !self.lab_owned_effect(catalog, LabEffect::KeepAtelier) {
             self.perks.iter_mut().for_each(|p| *p = false);
-            self.autobuy = false;
+            self.autobuy = self.autobuy && self.genesis_autobuy(catalog);
         }
         self.constellations.iter_mut().for_each(|l| *l = 0);
         if !self.lab_owned_effect(catalog, LabEffect::KeepChallenges) {
@@ -1633,7 +1857,8 @@ impl GameState {
                 _ => None,
             })
             .max()
-            .unwrap_or(0);
+            .unwrap_or(0)
+            .max(self.genesis_head_start(catalog));
         self.universe = if catalog.universe(next).is_some() {
             next
         } else {
@@ -1788,12 +2013,17 @@ impl GameState {
     /// Facteur de toutes les attentes en temps réel (Horloge du vide), appliqué
     /// quand une attente commence.
     pub fn wait_factor(&self, catalog: &Catalog) -> f64 {
-        self.lab_effects(catalog)
+        let lab: f64 = self
+            .lab_effects(catalog)
             .filter_map(|e| match e {
                 LabEffect::WaitFactor(f) => Some(f),
                 _ => None,
             })
-            .product()
+            .product();
+        lab * self.genesis_product(catalog, |e| match e {
+            GenesisEffect::Waits(f) => Some(f),
+            _ => None,
+        })
     }
 
     /// Durée de la Convergence à son lancement.
@@ -3037,6 +3267,8 @@ impl GameState {
                 shards: self.shards,
                 exotic_total: self.exotic_total,
                 daily_wins: self.daily_wins,
+                genesis: self.genesis,
+                genesis_best: self.genesis_best,
             };
             for a in &catalog.achievements {
                 if !self.has_achievement(a.id) && a.condition.is_met(&ctx) {
@@ -4063,6 +4295,126 @@ mod tests {
         ev.clear();
         s.apply_offline(&c, 3600.0, &mut ev);
         assert_eq!(s.owned, owned);
+    }
+
+    fn node(c: &Catalog, key: &str) -> GenesisNodeId {
+        c.genesis_by_key(key).unwrap()
+    }
+
+    #[test]
+    fn genesis_needs_the_awakening_and_resets_the_whole_game() {
+        let (c, mut s, mut ev) = setup();
+        s.genesis(&c, &mut ev);
+        assert_eq!(ev.last(), Some(&DomainEvent::GenesisUnavailable));
+        assert_eq!(s.genesis, 0);
+
+        s.awakened = true;
+        s.achievements[0] = true;
+        s.total_all = 1e150;
+        s.play_time = 50.0 * 3600.0;
+        s.clicks = 42;
+        s.crunches = 7;
+        s.crunches_total = 300;
+        s.big_bangs = 20;
+        s.lab[0] = true;
+        s.universe_keys[1] = true;
+        s.universe_keys[6] = true;
+        s.relics[0] = Some(2);
+        s.daily_wins = 3;
+        s.owned[0] = 100;
+        let expected = sparks_for(2, s.structures_built(), 1e150);
+        ev.clear();
+        s.genesis(&c, &mut ev);
+        assert!(ev.contains(&DomainEvent::Genesis {
+            genesis: 1,
+            sparks_gained: expected
+        }));
+        assert_eq!((s.genesis, s.sparks), (1, expected));
+        // Gardé.
+        assert!(s.achievements[0]);
+        assert_eq!((s.clicks, s.crunches_total, s.daily_wins), (42, 300, 3));
+        assert_eq!(s.play_time, 50.0 * 3600.0);
+        assert_eq!(s.genesis_best, Some(50.0 * 3600.0));
+        assert!(s.has_achievement(c.achievement_by_key("genesis1").unwrap()));
+        // Effacé.
+        assert_eq!((s.crunches, s.big_bangs, s.owned[0]), (0, 0, 0));
+        assert!(!s.lab[0] && !s.universe_keys[1] && s.relics[0].is_none());
+        assert!(!s.awakened);
+        // Bonus du compteur : ×10 en production, ×2 en fragments.
+        assert_eq!(s.genesis_production(&c), 10.0);
+        assert_eq!(s.genesis_fragments(&c), 2.0);
+        // La partie suivante démarre de cette poussière-là.
+        assert_eq!(s.genesis_total_start, 1e150);
+    }
+
+    #[test]
+    fn the_genesis_tree_needs_sparks_and_its_genesis() {
+        let (c, mut s, mut ev) = setup();
+        let auto = node(&c, "gen_autobuy");
+        s.buy_genesis_node(&c, auto, &mut ev);
+        assert!(!s.genesis_tree[auto.index()], "aucune Genèse");
+        s.genesis = 1;
+        s.sparks = 4;
+        s.buy_genesis_node(&c, auto, &mut ev);
+        assert!(!s.genesis_tree[auto.index()], "pas assez d'Étincelles");
+        s.sparks = 100;
+        s.buy_genesis_node(&c, auto, &mut ev);
+        assert!(s.genesis_tree[auto.index()]);
+        assert_eq!(s.sparks, 95);
+        assert!(s.autobuy && s.autobuy_unlocked(&c), "actif tout de suite");
+        let prod = node(&c, "gen_prod");
+        s.buy_genesis_node(&c, prod, &mut ev);
+        assert!(!s.genesis_tree[prod.index()], "Genèse II demandée");
+        s.genesis = 2;
+        s.buy_genesis_node(&c, prod, &mut ev);
+        assert!(s.genesis_tree[prod.index()]);
+        assert_eq!(s.genesis_production(&c), 100.0 * 100.0);
+        // L'automate survit au Big Crunch.
+        s.supernovas = 15;
+        s.big_crunch(&c, &mut ev);
+        assert!(s.autobuy);
+    }
+
+    #[test]
+    fn genesis_nodes_carry_things_into_the_next_game() {
+        let (c, mut s, mut ev) = setup();
+        s.genesis = 1;
+        s.sparks = 1000;
+        for n in &c.genesis {
+            s.buy_genesis_node(&c, n.id, &mut ev);
+        }
+        let bought = s.genesis_tree.iter().filter(|&&b| b).count();
+        assert_eq!(bought, c.genesis.len() - 2, "puissance : Genèse II et III");
+        s.awakened = true;
+        let breeze = universe(&c, "breeze");
+        let gravity = universe(&c, "gravity");
+        s.universe_keys[breeze.index()] = true;
+        s.universe_keys[gravity.index()] = true;
+        s.map_seed = 7;
+        s.map = starmap::generate(7);
+        s.explored = vec![false; s.map.systems.len()];
+        s.explored[0] = true;
+        s.explored[1] = true;
+        s.relics[3] = Some(1);
+        s.genesis(&c, &mut ev);
+        assert!(s.has_universe_key(breeze) && !s.has_universe_key(gravity));
+        assert_eq!(s.map_seed, 7);
+        assert!(s.explored[1]);
+        assert_eq!(s.relics[3], Some(1));
+        assert!(s.autobuy);
+        let autonova = lab(&c, "lab_autonova");
+        assert!(s.lab[autonova.index()]);
+        assert!(s.lab.iter().filter(|&&d| d).count() >= 5);
+        assert_eq!(s.particles, 3);
+        assert_eq!(s.supernovas, 5);
+        assert!((s.wait_factor(&c) - 0.75).abs() < 1e-9);
+        // Hors-ligne : comparé au même état sans le nœud.
+        let (rate, cap) = s.offline_terms(&c);
+        let off = node(&c, "gen_offline");
+        s.genesis_tree[off.index()] = false;
+        let (base_rate, base_cap) = s.offline_terms(&c);
+        assert!((rate - base_rate - 0.25).abs() < 1e-9);
+        assert!((cap - base_cap - 12.0 * 3600.0).abs() < 1e-6);
     }
 
     #[test]

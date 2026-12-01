@@ -254,7 +254,7 @@ Majuscules et minuscules sont acceptées.
   jeu, aux conséquences parfois risquées.
 - **Convergence** : carte complète et 16 reliques réunies, 24 h de temps réel
   pour terminer l'Acte III.
-- **Succès** : 83 succès, **+1 %** de production chacun.
+- **Succès** : 88 succès, **+1 %** de production chacun.
 - **Progression** : le pourcentage dans l'en-tête et l'écran `I` indiquent où tu
   en es (générateurs, succès, Atelier, poussière avant le prochain fragment),
   avec le **détail de la production** : chaque multiplicateur et le total.

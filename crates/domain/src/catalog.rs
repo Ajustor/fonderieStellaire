@@ -6,6 +6,7 @@ use crate::constellation::{ConstellationDef, ConstellationEffect, ConstellationI
 use crate::cosmic::CosmicEventDef;
 use crate::cosmos::{AttractorEffect, AttractorStage};
 use crate::generator::{GeneratorDef, GeneratorId};
+use crate::genesis::{GenesisBranch, GenesisEffect, GenesisNodeDef, GenesisNodeId};
 use crate::lab::{LabDef, LabEffect, LabId};
 use crate::perk::{PerkDef, PerkEffect, PerkId};
 use crate::relic::{RelicDef, RelicEffect, RelicId, RelicSet};
@@ -375,7 +376,7 @@ const HOLD_UPGRADE: (&str, f64, f64) = ("Récolte continue", 150.0, 300.0);
 
 /// Succès, du plus facile au plus difficile (ordre mesuré par le simulateur
 /// sur une partie à 3 h de jeu par jour).
-const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 83] = [
+const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 88] = [
     (
         "first",
         "Premier pas",
@@ -877,7 +878,174 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 83] = [
         "Éveiller le Cosmos et terminer l'Acte IV",
         AchievementCondition::Awakened,
     ),
+    (
+        "genesis1",
+        "Nouvelle Genèse",
+        "Déclencher une Genèse",
+        AchievementCondition::Genesis(1),
+    ),
+    (
+        "genesis_fast",
+        "Genèse éclair",
+        "Terminer une partie par une Genèse en moins de 30 h de jeu",
+        AchievementCondition::GenesisWithin(30.0 * 3600.0),
+    ),
+    (
+        "genesis3",
+        "Cycle des mondes",
+        "Déclencher 3 Genèses",
+        AchievementCondition::Genesis(3),
+    ),
+    (
+        "genesis5",
+        "Démiurge",
+        "Déclencher 5 Genèses",
+        AchievementCondition::Genesis(5),
+    ),
+    (
+        "genesis10",
+        "Éternel recommencement",
+        "Déclencher 10 Genèses",
+        AchievementCondition::Genesis(10),
+    ),
 ];
+
+/// Arbre de la Genèse : (clé, nom, description, branche, coût en Étincelles,
+/// Genèses nécessaires, effet). Démarrage, raccourcis et temps dès la première
+/// Genèse ; la puissance à partir de la deuxième, puis de la troisième.
+#[allow(clippy::type_complexity)]
+const GENESIS: [(&str, &str, &str, GenesisBranch, u32, u32, GenesisEffect); 12] = [
+    (
+        "gen_autobuy",
+        "Automate inné",
+        "L'achat automatique existe dès le départ et survit à tous les prestiges",
+        GenesisBranch::Start,
+        5,
+        1,
+        GenesisEffect::AutoBuy,
+    ),
+    (
+        "gen_autonova",
+        "Nova réflexe",
+        "La Supernova automatique est déjà recherchée au départ",
+        GenesisBranch::Start,
+        5,
+        1,
+        GenesisEffect::AutoSupernova,
+    ),
+    (
+        "gen_particles",
+        "Particules originelles",
+        "3 particules primordiales dès le départ",
+        GenesisBranch::Start,
+        10,
+        1,
+        GenesisEffect::Particles(crate::genesis::GENESIS_PARTICLES),
+    ),
+    (
+        "gen_head",
+        "Élan premier",
+        "Chaque cycle commence avec 5 Supernovas d'avance",
+        GenesisBranch::Start,
+        15,
+        1,
+        GenesisEffect::HeadStart(crate::genesis::GENESIS_HEAD_START),
+    ),
+    (
+        "gen_lab",
+        "Laboratoire ancestral",
+        "Les 5 recherches les moins chères sont faites dès le départ",
+        GenesisBranch::Shortcuts,
+        25,
+        1,
+        GenesisEffect::Laboratory(5),
+    ),
+    (
+        "gen_keys",
+        "Trousseau gardé",
+        "Les Clés des cinq univers faciles restent acquises",
+        GenesisBranch::Shortcuts,
+        30,
+        1,
+        GenesisEffect::EasyKeys,
+    ),
+    (
+        "gen_map",
+        "Carte gravée",
+        "La Carte stellaire et ses systèmes explorés sont gardés",
+        GenesisBranch::Shortcuts,
+        30,
+        1,
+        GenesisEffect::StarMap,
+    ),
+    (
+        "gen_relics",
+        "Reliquaire",
+        "Les reliques et les Éclats sont gardés",
+        GenesisBranch::Shortcuts,
+        40,
+        1,
+        GenesisEffect::Relics,
+    ),
+    (
+        "gen_time",
+        "Sablier d'origine",
+        "Toutes les attentes en temps réel −25 %",
+        GenesisBranch::Time,
+        20,
+        1,
+        GenesisEffect::Waits(0.75),
+    ),
+    (
+        "gen_offline",
+        "Veille cosmique",
+        "Hors-ligne : +12 h de plafond et +25 % de gains",
+        GenesisBranch::Time,
+        25,
+        1,
+        GenesisEffect::Offline {
+            hours: 12.0,
+            rate: 0.25,
+        },
+    ),
+    (
+        "gen_prod",
+        "Souffle créateur",
+        "Production ×100 (à partir de la Genèse II)",
+        GenesisBranch::Power,
+        50,
+        2,
+        GenesisEffect::Production(100.0),
+    ),
+    (
+        "gen_frag",
+        "Mémoire des novas",
+        "Fragments ×5 (à partir de la Genèse III)",
+        GenesisBranch::Power,
+        60,
+        3,
+        GenesisEffect::Fragments(5.0),
+    ),
+];
+
+fn genesis_tree() -> Vec<GenesisNodeDef> {
+    GENESIS
+        .iter()
+        .enumerate()
+        .map(
+            |(i, &(key, name, description, branch, cost, requires, effect))| GenesisNodeDef {
+                id: GenesisNodeId(i),
+                key,
+                name,
+                description,
+                branch,
+                cost,
+                requires,
+                effect,
+            },
+        )
+        .collect()
+}
 
 /// Univers parallèles. Le premier est l'univers d'origine (règles normales),
 /// puis cinq faciles, cinq moyens et cinq difficiles : plus l'univers est dur,
@@ -1587,6 +1755,7 @@ pub struct Catalog {
     pub relics: Vec<RelicDef>,
     /// Événements cosmiques.
     pub events: Vec<CosmicEventDef>,
+    pub genesis: Vec<GenesisNodeDef>,
 }
 
 impl Catalog {
@@ -1808,6 +1977,7 @@ impl Catalog {
                 })
                 .collect(),
             events: crate::cosmic::catalog(),
+            genesis: genesis_tree(),
             attractor: ATTRACTOR
                 .iter()
                 .enumerate()
@@ -1863,6 +2033,14 @@ impl Catalog {
 
     pub fn universe_by_key(&self, key: &str) -> Option<UniverseId> {
         self.universes.iter().find(|u| u.key == key).map(|u| u.id)
+    }
+
+    pub fn genesis_node(&self, id: GenesisNodeId) -> Option<&GenesisNodeDef> {
+        self.genesis.get(id.index())
+    }
+
+    pub fn genesis_by_key(&self, key: &str) -> Option<GenesisNodeId> {
+        self.genesis.iter().find(|n| n.key == key).map(|n| n.id)
     }
 
     pub fn lab_node(&self, id: LabId) -> Option<&LabDef> {
@@ -1928,7 +2106,8 @@ mod tests {
         let cost: u32 = c.attractor.iter().map(|s| s.cost).sum();
         assert_eq!(cost, 23);
         assert!(c.upgrade_by_key("hold_0").is_some());
-        assert_eq!(c.achievements.len(), 83);
+        assert_eq!(c.achievements.len(), 88);
+        assert_eq!(c.genesis.len(), 12);
         assert_eq!(c.events.len(), 20);
         assert_eq!(c.relics.len(), 16);
         assert_eq!(c.universes.len(), 16);

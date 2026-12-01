@@ -38,6 +38,9 @@ pub struct Daily {
 /// Fiche de score envoyée par le jeu.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Card {
+    /// Genèses faites (0 : aucune, ou version antérieure à 0.28).
+    #[serde(default)]
+    pub genesis: u32,
     pub act: u8,
     pub progress: f64,
     pub total_log: f64,
@@ -200,13 +203,14 @@ pub fn verify(key: &[u8; 32], body: &[u8], sig: Option<&str>) -> bool {
         == 0
 }
 
-/// Ordre du classement général : acte, puis Big Bang, Big Crunch,
+/// Ordre du classement général : Genèses, acte, puis Big Bang, Big Crunch,
 /// Supernovas, progression de la collection et enfin poussière récoltée.
 /// Un prestige de plus passe toujours devant : la collection retombe à
 /// chaque Big Crunch (générateurs remis à zéro), elle ne fait que départager.
 fn rank_cmp(a: &Card, b: &Card) -> std::cmp::Ordering {
-    a.act
-        .cmp(&b.act)
+    a.genesis
+        .cmp(&b.genesis)
+        .then(a.act.cmp(&b.act))
         .then(a.big_bangs.cmp(&b.big_bangs))
         .then(a.crunches.cmp(&b.crunches))
         .then(a.supernovas.cmp(&b.supernovas))
@@ -214,10 +218,12 @@ fn rank_cmp(a: &Card, b: &Card) -> std::cmp::Ordering {
         .then(a.total_log.total_cmp(&b.total_log))
 }
 
-/// Points affichés, dans le même ordre que le classement : Big Bang 1 000 000,
+/// Points affichés, dans le même ordre que le classement : Genèse
+/// 100 000 000 000, Big Bang 1 000 000,
 /// Big Crunch 10 000, Supernova 100 (99 au plus), progression jusqu'à 99.
 pub fn rank_points(c: &Card) -> f64 {
-    1e6 * f64::from(c.big_bangs)
+    1e11 * f64::from(c.genesis)
+        + 1e6 * f64::from(c.big_bangs)
         + 1e4 * f64::from(c.crunches)
         + 100.0 * f64::from(c.supernovas.min(99))
         + (c.progress * 99.0).round()
@@ -452,6 +458,7 @@ impl Board {
                 "rank": rank,
                 "pseudo": p.pseudo,
                 "me": me == Some(id.as_str()),
+                "genesis": c.map_or(0, |c| c.genesis),
                 "act": c.map_or(0, |c| c.act),
                 "progress": c.map_or(0.0, |c| c.progress),
                 "total_log": c.map_or(0.0, |c| c.total_log),
@@ -525,6 +532,7 @@ mod tests {
 
     pub fn card(act: u8, progress: f64, play_time: f64) -> Card {
         Card {
+            genesis: 0,
             act,
             progress,
             total_log: 12.0,
@@ -713,12 +721,21 @@ mod tests {
         behind.total_log = 18.8;
         let mut bangs = card(2, 0.1, 100_000.0);
         bangs.big_bangs = 1;
+        // Une Genèse passe devant tout, même revenue à l'Acte I.
+        let mut genesis = card(1, 0.0, 100_000.0);
+        genesis.genesis = 1;
         // Mêmes prestiges : la collection départage, puis la poussière.
         let mut tie = card(2, 0.41, 100_000.0);
         tie.crunches = 3;
         tie.supernovas = 5;
         tie.total_log = 1.0;
-        for (id, c) in [("a", ahead), ("b", behind), ("c", bangs), ("t", tie)] {
+        for (id, c) in [
+            ("a", ahead),
+            ("b", behind),
+            ("c", bangs),
+            ("t", tie),
+            ("g", genesis),
+        ] {
             b.claim(id, &format!("joueur-{id}"), NOW).unwrap();
             b.submit(id, c, NOW).unwrap();
         }
@@ -729,19 +746,27 @@ mod tests {
             .iter()
             .map(|e| e["pseudo"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["joueur-c", "joueur-a", "joueur-t", "joueur-b"]);
+        assert_eq!(
+            names,
+            ["joueur-g", "joueur-c", "joueur-a", "joueur-t", "joueur-b"]
+        );
         let points: Vec<f64> = g["entries"]
             .as_array()
             .unwrap()
             .iter()
             .map(|e| e["points"].as_f64().unwrap())
             .collect();
-        assert_eq!(points, [1_000_310.0, 30_541.0, 30_541.0, 20_148.0]);
-        // L'acte passe avant tout.
+        assert_eq!(
+            points,
+            [100_000_000_300.0, 1_000_310.0, 30_541.0, 30_541.0, 20_148.0]
+        );
+        // Sans Genèse, l'acte passe avant le reste.
         b.claim("d", "joueur-d", NOW).unwrap();
         b.submit("d", card(3, 0.0, 100_000.0), NOW).unwrap();
         let g = b.standings(BoardKind::General, NOW / 86_400, 1, None);
-        assert_eq!(g["entries"][0]["pseudo"], "joueur-d");
+        assert_eq!(g["entries"][0]["pseudo"], "joueur-g");
+        let g = b.standings(BoardKind::General, NOW / 86_400, 2, None);
+        assert_eq!(g["entries"][1]["pseudo"], "joueur-d");
         let _ = fs::remove_dir_all(&b.dir);
     }
 

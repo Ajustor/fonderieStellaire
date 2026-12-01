@@ -27,7 +27,7 @@ pub use reminders::Reminder;
 pub use save_dto::{SaveData, SAVE_RESET_BELOW, SAVE_VERSION};
 pub use snapshot::{
     ActiveChallengeView, ChallengeView, ConstellationView, DailyView, FleetView, ForgeView,
-    GameSnapshot, GeneratorView, LabView, NextUpgradeView, PerkView, ProgressView,
+    GameSnapshot, GeneratorView, GenesisNodeView, LabView, NextUpgradeView, PerkView, ProgressView,
     ResearchBuildView, ResearchView, SystemView, TeaserView, UniverseView, UpgradeView,
 };
 pub use sync::{

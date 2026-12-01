@@ -1001,11 +1001,15 @@ impl App {
         };
         let t = bang.t(now);
         if !bang.committed && t >= crate::screens::bigbang::COMMIT_AT {
-            let universe = bang.universe;
+            let cmd = if bang.genesis {
+                Command::Genesis
+            } else {
+                Command::BigBang(bang.universe)
+            };
             if let Some(b) = self.vis.bang.as_mut() {
                 b.committed = true;
             }
-            self.command(Command::BigBang(universe));
+            self.command(cmd);
         }
         if self.vis.bang.as_ref().is_some_and(|b| b.is_done(now)) {
             self.vis.bang = None;
@@ -1832,6 +1836,11 @@ impl App {
         )
     }
 
+    /// Index de « Nouvelle Genèse » dans la Cosmogonie.
+    pub(crate) fn genesis_cosmos_index(&self) -> usize {
+        1 + self.snap.forges.len() + self.service.catalog().attractor.len()
+    }
+
     fn cosmos_count(&self) -> usize {
         self.cosmos_ctx_item().0
     }
@@ -1864,6 +1873,23 @@ impl App {
                     self.command(Command::BuildAttractor);
                 } else {
                     self.command_failed_stage(i);
+                }
+            }
+            Some(CosmosItem::Genesis) => {
+                if !self.snap.genesis_available {
+                    self.command(Command::Genesis);
+                } else if self.ui.cosmos_armed {
+                    self.ui.cosmos_armed = false;
+                    self.ui.cosmos = None;
+                    self.ui.shop = None;
+                    self.start_genesis();
+                } else {
+                    self.ui.cosmos_armed = true;
+                }
+            }
+            Some(CosmosItem::Node(i)) => {
+                if let Some(n) = self.service.catalog().genesis.get(i) {
+                    self.command(Command::BuyGenesisNode(n.id));
                 }
             }
             None => {}
@@ -2181,6 +2207,15 @@ impl App {
 
     pub(crate) fn start_crunch(&mut self) {
         self.start_crunch_into(self.snap.universe);
+    }
+
+    /// Séquence de la Nouvelle Genèse (celle du Big Bang, autres mots).
+    pub(crate) fn start_genesis(&mut self) {
+        let gained = self.snap.sparks_available;
+        let prod = self.snap.genesis_production * domain::genesis::GENESIS_PRODUCTION;
+        let mut bang = BangSequence::new(self.now, gained, self.snap.sparks + gained, prod);
+        bang.genesis = true;
+        self.vis.bang = Some(bang);
     }
 
     /// Séquence du Big Bang vers l'univers choisi ; validée à l'éclair.
@@ -2673,6 +2708,20 @@ impl App {
                     };
                     self.toasts.push(now, theme::GREY, "Constellations", body);
                 }
+                PurchaseTarget::GenesisNode(n) => {
+                    let view = self.snap.genesis_nodes.get(n.index()).copied();
+                    let def = self.service.catalog().genesis_node(n);
+                    let body = match (view, def) {
+                        (Some(v), _) if v.owned => "Déjà acquis".to_string(),
+                        (Some(v), Some(d)) if !v.unlocked => {
+                            format!("S'ouvre à la Genèse {}", d.requires)
+                        }
+                        (_, Some(d)) => format!("Il faut {} Étincelles ✦", d.cost),
+                        _ => String::new(),
+                    };
+                    self.toasts
+                        .push(now, theme::GREY, "Arbre de la Genèse", body);
+                }
                 PurchaseTarget::Perk(p) => {
                     let (name, cost) = self
                         .service
@@ -3060,6 +3109,51 @@ impl App {
                         "{PARTICLE} BIG BANG : +{particles_gained} particule(s) primordiale(s), {total_particles} au total"
                     ),
                 );
+            }
+            DomainEvent::Genesis {
+                genesis,
+                sparks_gained,
+            } => {
+                self.ui.gen_sel = 0;
+                self.ui.upg_sel = 0;
+                self.ui.gen_scroll = 0;
+                self.ui.upg_scroll = 0;
+                self.ui.cosmos_sel = 0;
+                self.vis.bar_fill = [0.0; GEN_SLOTS];
+                self.vis.roll_counter(now);
+                self.log(
+                    Kind::Supernova,
+                    format!(
+                        "✦ NOUVELLE GENÈSE n°{genesis} : +{sparks_gained} Étincelles, production ×{} pour toujours",
+                        fmt::short(self.snap.genesis_production.max(1.0))
+                    ),
+                );
+                self.toasts.push(
+                    now,
+                    theme::GOLD,
+                    format!("✦ Genèse {genesis}"),
+                    format!("+{sparks_gained} Étincelles : l'Arbre de la Genèse t'attend dans la Cosmogonie"),
+                );
+            }
+            DomainEvent::GenesisUnavailable => {
+                self.toasts.push(
+                    now,
+                    theme::GREY,
+                    "Nouvelle Genèse",
+                    "Possible une fois le Cosmos éveillé (fin de l'Acte IV)",
+                );
+            }
+            DomainEvent::GenesisNodeBought { node } => {
+                let name = self
+                    .service
+                    .catalog()
+                    .genesis_node(node)
+                    .map(|n| n.name)
+                    .unwrap_or("?");
+                self.log(Kind::Achievement, format!("✦ Arbre de la Genèse : {name}"));
+                self.toasts
+                    .push(now, theme::GOLD, "✦ Arbre de la Genèse", name.to_string());
+                self.vis.fireworks(now);
             }
             DomainEvent::BigBangUnavailable { crunches, needed } => {
                 self.toasts.push(

@@ -105,6 +105,12 @@ pub fn act_name(act: u8) -> &'static str {
 /// Résultat d'une ligne : avancée (général) ou score (Défi du jour).
 pub fn entry_result(e: &Entry, board: Board) -> String {
     match board {
+        Board::General if e.genesis > 0 => format!(
+            "Genèse {} · {} · {}",
+            e.genesis,
+            act_name(e.act),
+            fmt::percent(e.progress)
+        ),
         Board::General => format!("{} · {}", act_name(e.act), fmt::percent(e.progress)),
         Board::Daily => format!("{} ✦", fmt::short(e.score.unwrap_or(0.0))),
     }

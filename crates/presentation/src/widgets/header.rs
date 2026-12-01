@@ -270,6 +270,13 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, vis: &mut Visuals) {
         let line = |level: u8| {
             let sep = if level >= 2 { "  " } else { "   " };
             let mut s = String::new();
+            if snap.genesis > 0 {
+                s.push_str(&format!("✦ G{}", snap.genesis));
+                if level < 2 && snap.sparks > 0 {
+                    s.push_str(&format!(" · {} ✦ libres", snap.sparks));
+                }
+                s.push_str(sep);
+            }
             if snap.particles > 0 {
                 s.push_str(&format!(
                     "{} {}",

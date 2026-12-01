@@ -120,6 +120,17 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
         out.push((format!(" ✶ Big Crunch : {crunch}"), text));
         out.push((format!(" ✷ Big Bang : {}", snap.big_bangs), text));
     }
+    if snap.genesis > 0 || snap.genesis_available {
+        out.push((
+            format!(
+                " ✦ Genèse : {} · {} Étincelle(s) libre(s) · production ×{}",
+                snap.genesis,
+                snap.sparks,
+                fmt::short(snap.genesis_production)
+            ),
+            text,
+        ));
+    }
     // Clé de l'univers en cours : Big Crunch dans l'univers, Supernovas du cycle.
     let key = ctx.catalog.universe(snap.universe).filter(|d| {
         d.key_reward.is_some() && !snap.universes.iter().any(|u| u.id == d.id && u.key)

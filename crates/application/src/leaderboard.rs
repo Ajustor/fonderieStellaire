@@ -21,6 +21,8 @@ use crate::snapshot::GameSnapshot;
 /// Fiche envoyée au relais.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScoreCard {
+    /// Genèses faites (passe avant tout le reste).
+    pub genesis: u32,
     /// 1 à 4 ; 5 une fois l'Acte IV terminé.
     pub act: u8,
     /// Complétion globale (0 → 1).
@@ -62,6 +64,7 @@ pub fn score_card(
     now: u64,
 ) -> ScoreCard {
     ScoreCard {
+        genesis: snap.genesis,
         act: act_of(snap),
         progress: snap.progress.completion.clamp(0.0, 1.0),
         total_log: snap.total_all.max(1.0).log10(),
@@ -91,6 +94,7 @@ pub struct Entry {
     pub rank: u32,
     pub pseudo: String,
     pub me: bool,
+    pub genesis: u32,
     pub act: u8,
     pub progress: f64,
     pub total_log: f64,

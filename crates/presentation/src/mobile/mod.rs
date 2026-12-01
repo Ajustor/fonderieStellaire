@@ -232,6 +232,7 @@ pub enum Confirm {
     /// Lancer ou abandonner le Défi n°.
     Challenge(usize),
     BigBang,
+    Genesis,
     NewGame,
     Demolish(usize),
     Awakening,

@@ -148,7 +148,7 @@
     const pct = Math.round(e.progress * 100);
     const main = kind === "daily"
       ? `<td class="num">${score(e.score)} ✦</td>`
-      : `<td>${actLabel(e.act)}</td><td class="num"><span class="bar-wrap"><span class="bar-fill" style="width:${pct}%"></span></span>${pct} %</td>`
+      : `<td>${e.genesis ? `Genèse ${e.genesis} · ` : ''}${actLabel(e.act)}</td><td class="num"><span class="bar-wrap"><span class="bar-fill" style="width:${pct}%"></span></span>${pct} %</td>`
         + `<td class="num prestige" title="Supernovas · Big Crunch · Big Bang">${e.supernovas} · ${e.crunches} · ${e.big_bangs}</td>`
         + `<td class="num hide-sm">${Math.round(e.points || 0).toLocaleString("fr-FR")}</td>`;
     return `<tr class="${cls}">

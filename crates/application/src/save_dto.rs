@@ -123,6 +123,14 @@ pub struct SaveData {
     pub daily_best: f64,
     pub daily_rewarded: bool,
     pub daily_wins: u32,
+    /// Nouvelle Genèse (absents : aucune).
+    pub genesis: u32,
+    pub sparks: u32,
+    pub genesis_tree: Vec<String>,
+    pub genesis_started: f64,
+    pub genesis_total_start: f64,
+    /// Partie la plus courte terminée par une Genèse (0 : aucune).
+    pub genesis_best: f64,
     /// Éveil du Cosmos : secondes restantes (0 : aucun), achevé.
     pub awakening_left: f64,
     pub awakened: bool,
@@ -311,6 +319,23 @@ impl SaveData {
             daily_best: state.daily_best,
             daily_rewarded: state.daily_rewarded,
             daily_wins: state.daily_wins,
+            genesis: state.genesis,
+            sparks: state.sparks,
+            genesis_tree: catalog
+                .genesis
+                .iter()
+                .filter(|n| {
+                    state
+                        .genesis_tree
+                        .get(n.id.index())
+                        .copied()
+                        .unwrap_or(false)
+                })
+                .map(|n| n.key.to_string())
+                .collect(),
+            genesis_started: state.genesis_started,
+            genesis_total_start: state.genesis_total_start,
+            genesis_best: state.genesis_best.unwrap_or(0.0),
             awakening_left: state.awakening.unwrap_or(0.0),
             awakened: state.awakened,
         }
@@ -471,6 +496,18 @@ impl SaveData {
         s.daily_best = self.daily_best;
         s.daily_rewarded = self.daily_rewarded;
         s.daily_wins = self.daily_wins;
+        s.genesis = self.genesis;
+        s.sparks = self.sparks;
+        s.genesis_tree.resize(catalog.genesis.len(), false);
+        for key in &self.genesis_tree {
+            if let Some(id) = catalog.genesis_by_key(key) {
+                s.genesis_tree[id.index()] = true;
+            }
+        }
+        s.genesis_started = self.genesis_started.clamp(0.0, self.play_time.max(0.0));
+        s.genesis_total_start = self.genesis_total_start.clamp(0.0, self.total_all.max(0.0));
+        s.genesis_best =
+            (self.genesis_best.is_finite() && self.genesis_best > 0.0).then_some(self.genesis_best);
         s.awakening = (self.awakening_left > 0.0).then_some(self.awakening_left);
         s.awakened = self.awakened;
         s.exotic_total = self.exotic_total;
@@ -580,6 +617,10 @@ mod tests {
         st.crunches = 4;
         st.crunches_total = 300;
         st.daily_wins = 6;
+        st.genesis = 2;
+        st.sparks = 17;
+        st.genesis_tree[1] = true;
+        st.genesis_best = Some(99.0);
         st.universe = c.universe_by_key("abyss").unwrap();
         st.universe_crunches = 5;
         st.nova_cooldown_left = 42.0;
@@ -589,6 +630,9 @@ mod tests {
         assert_eq!(back.nova_cooldown_left, 42.0);
         assert_eq!(back.crunches_total, 300);
         assert_eq!(back.daily_wins, 6);
+        assert_eq!((back.genesis, back.sparks), (2, 17));
+        assert!(back.genesis_tree[1] && !back.genesis_tree[0]);
+        assert_eq!(back.genesis_best, Some(99.0));
         let mut st = GameState::new(&c);
         st.events_seen[3] = true;
         let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);

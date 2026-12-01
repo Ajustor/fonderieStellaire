@@ -170,7 +170,7 @@ fn sub_tabs_render() {
         println!("{screen}");
         match i {
             1 => assert!(screen.contains("PROGRESSION")),
-            2 => assert!(screen.contains("★ 2/83") || screen.contains("2/83")),
+            2 => assert!(screen.contains("★ 2/88") || screen.contains("2/88")),
             4 => assert!(screen.contains("Général") && screen.contains("Exporter")),
             _ => {}
         }
@@ -1043,4 +1043,44 @@ fn big_bang_lets_you_pick_a_universe() {
     let snap = app.snapshot();
     assert_eq!(snap.big_bangs, 1);
     assert_eq!(snap.universe.index(), 1, "Brise stellaire");
+}
+
+#[test]
+fn genesis_is_confirmed_by_sliding_on_the_cosmogony_page() {
+    let mut save = advanced_save();
+    save.big_bangs = 3;
+    save.attractor = 7;
+    save.converged = true;
+    save.awakened = true;
+    save.total_all = 1e150;
+    let mut app = mobile_app(Some(save));
+    app.mobile_open(Page::Cosmogony);
+    settle(&mut app, 44, 43);
+    let mut ask = None;
+    for _ in 0..40 {
+        ask = find(&app, |h| *h == Hit::Ask(Confirm::Genesis));
+        if ask.is_some() {
+            break;
+        }
+        app.scroll_by(5);
+        settle(&mut app, 44, 43);
+    }
+    tap(&mut app, ask.expect("bouton Genèse"));
+    let screen = settle(&mut app, 44, 43);
+    assert!(screen.contains("NOUVELLE GENÈSE"), "{screen}");
+    let slider = find(&app, |h| *h == Hit::Slider).expect("curseur");
+    let y = slider.y + 1;
+    app.touch_down(slider.x + 2, y);
+    assert!(app.touch_move(slider.right() - 1, y));
+    app.touch_up(slider.right() - 1, y);
+    let mut t = app_time(&app);
+    for _ in 0..(10 * 30) {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        render(&mut app, 44, 43);
+    }
+    let snap = app.snapshot();
+    assert_eq!(snap.genesis, 1);
+    assert!(snap.sparks > 0);
 }

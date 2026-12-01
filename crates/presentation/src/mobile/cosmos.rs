@@ -556,6 +556,13 @@ fn cosmogony_rows(ctx: &Ctx, area: Rect) -> Vec<Row> {
             CosmosItem::BigBang => "BIG BANG",
             CosmosItem::Forge(_) => "FORGE PRIMORDIALE",
             CosmosItem::Stage(_) => "GRAND ATTRACTEUR",
+            CosmosItem::Genesis => "NOUVELLE GENÈSE",
+            CosmosItem::Node(n) => ctx
+                .catalog
+                .genesis
+                .get(n)
+                .map(|d| d.branch.label())
+                .unwrap_or(""),
         };
         if section != last_section {
             rows.push(Row::Header(section.to_string(), theme::GOLD));
@@ -595,6 +602,27 @@ fn cosmogony_rows(ctx: &Ctx, area: Rect) -> Vec<Row> {
                 action("", "en chantier", theme::CYAN, None)
             }
             CosmosItem::Stage(_) => action("", "plus tard", theme::GREY, None),
+            CosmosItem::Genesis if snap.genesis_available => action(
+                &format!("+{} ✦", snap.sparks_available),
+                "Genèse",
+                theme::GOLD,
+                Some(Hit::Ask(Confirm::Genesis)),
+            ),
+            CosmosItem::Genesis => action("", "après l'Éveil", theme::GREY, None),
+            CosmosItem::Node(n) => match (snap.genesis_nodes.get(n), ctx.catalog.genesis.get(n)) {
+                (Some(v), _) if v.owned => action("", "✓ acquis", theme::GREEN, None),
+                (Some(v), Some(d)) if !v.unlocked => {
+                    action("", &format!("Genèse {}", d.requires), theme::GREY, None)
+                }
+                (Some(v), Some(d)) if v.affordable => action(
+                    &format!("{} ✦", d.cost),
+                    "Acquérir",
+                    theme::GOLD,
+                    Some(Hit::Cosmogony(i)),
+                ),
+                (_, Some(d)) => action(&format!("{} ✦", d.cost), "Acquérir", theme::GREY, None),
+                _ => action("", "", theme::GREY, None),
+            },
         };
         rows.push(Row::Card {
             title: (
@@ -1154,6 +1182,21 @@ fn confirm_text(ctx: &Ctx, c: Confirm) -> (String, Vec<(String, Rgb)>, &'static 
                 ),
             ],
             "glisser pour le Big Bang",
+            theme::GOLD,
+        ),
+        Confirm::Genesis => (
+            "✦ NOUVELLE GENÈSE".into(),
+            vec![
+                (
+                    format!("Étincelles gagnées : +{}", snap.sparks_available),
+                    theme::GOLD,
+                ),
+                (
+                    "Toute la partie recommence (Actes I à IV). Succès, statistiques et Arbre de la Genèse restent.".into(),
+                    theme::MUTED,
+                ),
+            ],
+            "glisser pour la Genèse",
             theme::GOLD,
         ),
         Confirm::NewGame => (
