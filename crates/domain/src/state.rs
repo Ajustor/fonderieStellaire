@@ -22,7 +22,8 @@ use crate::events::RelicOutcome;
 use crate::events::{DomainEvent, PurchaseTarget};
 use crate::generator::{milestones_crossed, BuyMode, GeneratorId};
 use crate::genesis::{
-    sparks_for, GenesisEffect, GenesisNodeId, GENESIS_FRAGMENTS, GENESIS_PRODUCTION,
+    sparks_for, GenesisArchive, GenesisEffect, GenesisNodeId, GENESIS_FRAGMENTS,
+    GENESIS_PRODUCTION, GENESIS_WAITS,
 };
 use crate::lab::{LabEffect, LabId};
 use crate::megastructure::{self, GridEffects, StructureKind};
@@ -202,6 +203,8 @@ pub struct GameState {
     pub genesis_started: f64,
     pub genesis_total_start: f64,
     pub genesis_best: Option<f64>,
+    /// Carte, reliques et Clés de la partie précédente.
+    pub archive: GenesisArchive,
     autobuy_timer: f64,
     achievement_timer: f64,
     /// `play_time` de la dernière récolte « touche maintenue » acceptée.
@@ -290,6 +293,7 @@ impl GameState {
             genesis_started: 0.0,
             genesis_total_start: 0.0,
             genesis_best: None,
+            archive: GenesisArchive::default(),
             autobuy_timer: 0.0,
             achievement_timer: 0.0,
             last_hold_harvest: f64::NEG_INFINITY,
@@ -1112,7 +1116,7 @@ impl GameState {
         self.advance_convergence(catalog, dt, events);
         self.advance_boosts(dt);
         self.advance_cosmic_events(catalog, dt, roll, events);
-        self.accrue_exotic(dt);
+        self.accrue_exotic(catalog, dt);
         self.advance_awakening(catalog, dt, events);
 
         // Filet à comètes : capture les comètes normales après 2 s de passage.
@@ -1296,7 +1300,7 @@ impl GameState {
         self.advance_research(catalog, elapsed_secs, events);
         self.advance_attractor(catalog, elapsed_secs, events);
         self.advance_fleets_offline(catalog, elapsed_secs, events);
-        self.accrue_exotic(elapsed_secs);
+        self.accrue_exotic(catalog, elapsed_secs);
         self.advance_awakening(catalog, elapsed_secs, events);
         self.advance_convergence(catalog, elapsed_secs, events);
         self.advance_boosts(elapsed_secs);
@@ -1369,16 +1373,6 @@ impl GameState {
 
     fn genesis_autobuy(&self, catalog: &Catalog) -> bool {
         self.genesis_has(catalog, |e| e == GenesisEffect::AutoBuy)
-    }
-
-    fn genesis_head_start(&self, catalog: &Catalog) -> u32 {
-        self.genesis_effects(catalog)
-            .filter_map(|e| match e {
-                GenesisEffect::HeadStart(n) => Some(n),
-                _ => None,
-            })
-            .max()
-            .unwrap_or(0)
     }
 
     /// Multiplicateur de production de la Genèse : ×10 par Genèse, nœuds compris.
@@ -1480,22 +1474,15 @@ impl GameState {
         next.genesis_total_start = self.total_all;
         next.genesis_best = Some(self.genesis_best.map_or(length, |b| b.min(length)));
         next.run_started = self.play_time;
-        // Ce que l'Arbre garde de la partie qui s'achève.
-        if self.genesis_has(catalog, |e| e == GenesisEffect::EasyKeys) {
-            for u in catalog.universes.iter().filter(|u| u.tier == Tier::Easy) {
-                next.universe_keys[u.id.index()] = self.has_universe_key(u.id);
-            }
-        }
-        if self.genesis_has(catalog, |e| e == GenesisEffect::StarMap) && self.map_seed != 0 {
-            next.map_seed = self.map_seed;
-            next.map = self.map.clone();
-            next.explored = std::mem::take(&mut self.explored);
-        }
-        if self.genesis_has(catalog, |e| e == GenesisEffect::Relics) {
-            next.relics = std::mem::take(&mut self.relics);
-            next.equipped = std::mem::take(&mut self.equipped);
-            next.shards = self.shards;
-        }
+        // La partie qui s'achève, pour les nœuds qui la gardent (avant ou
+        // après la Genèse).
+        next.archive = GenesisArchive {
+            map_seed: self.map_seed,
+            explored: std::mem::take(&mut self.explored),
+            relics: std::mem::take(&mut self.relics),
+            shards: self.shards,
+            keys: std::mem::take(&mut self.universe_keys),
+        };
         next.genesis_tree = std::mem::take(&mut self.genesis_tree);
         *self = next;
         self.normalize(catalog);
@@ -1524,13 +1511,45 @@ impl GameState {
                     }
                 }
                 GenesisEffect::Particles(n) => self.particles = self.particles.max(n),
-                GenesisEffect::HeadStart(n) => self.supernovas = self.supernovas.max(n),
                 GenesisEffect::Laboratory(n) => {
                     let mut nodes: Vec<_> = catalog.lab.iter().collect();
                     nodes.sort_by_key(|l| l.cost);
                     for l in nodes.into_iter().take(n) {
                         self.lab[l.id.index()] = true;
                     }
+                }
+                GenesisEffect::EasyKeys => {
+                    for u in catalog.universes.iter().filter(|u| u.tier == Tier::Easy) {
+                        if self
+                            .archive
+                            .keys
+                            .get(u.id.index())
+                            .copied()
+                            .unwrap_or(false)
+                        {
+                            self.universe_keys[u.id.index()] = true;
+                        }
+                    }
+                }
+                GenesisEffect::StarMap => {
+                    if self.map_seed == 0 && self.archive.map_seed != 0 {
+                        self.map_seed = self.archive.map_seed;
+                        self.map = starmap::generate(self.map_seed);
+                        let mut explored = self.archive.explored.clone();
+                        explored.resize(self.map.systems.len(), false);
+                        if let Some(home) = explored.first_mut() {
+                            *home = true;
+                        }
+                        self.explored = explored;
+                    }
+                }
+                GenesisEffect::Relics => {
+                    for (i, kept) in self.archive.relics.iter().enumerate() {
+                        if let Some(slot) = self.relics.get_mut(i) {
+                            *slot = (*slot).max(*kept);
+                        }
+                    }
+                    self.shards = self.shards.max(self.archive.shards);
                 }
                 _ => {}
             }
@@ -1724,8 +1743,7 @@ impl GameState {
                 _ => None,
             })
             .max()
-            .unwrap_or(0)
-            .max(self.genesis_head_start(catalog));
+            .unwrap_or(0);
         // On reste dans l'univers en cours : il se choisit au Big Bang.
         self.universe_crunches += 1;
         self.reset_run(catalog);
@@ -1857,8 +1875,7 @@ impl GameState {
                 _ => None,
             })
             .max()
-            .unwrap_or(0)
-            .max(self.genesis_head_start(catalog));
+            .unwrap_or(0);
         self.universe = if catalog.universe(next).is_some() {
             next
         } else {
@@ -2020,10 +2037,12 @@ impl GameState {
                 _ => None,
             })
             .product();
-        lab * self.genesis_product(catalog, |e| match e {
-            GenesisEffect::Waits(f) => Some(f),
-            _ => None,
-        })
+        // Chaque Genèse raccourcit aussi les attentes de 10 %.
+        lab * GENESIS_WAITS.powi(self.genesis as i32)
+            * self.genesis_product(catalog, |e| match e {
+                GenesisEffect::Waits(f) => Some(f),
+                _ => None,
+            })
     }
 
     /// Durée de la Convergence à son lancement.
@@ -2255,6 +2274,7 @@ impl GameState {
     pub fn convergence_ready(&self, catalog: &Catalog) -> bool {
         !self.converged
             && self.convergence.is_none()
+            && self.starmap_unlocked(catalog)
             && !self.map.systems.is_empty()
             && self.explored_count() + 1 >= self.map.systems.len()
             && self.relics_owned() >= catalog.relics.len()
@@ -2426,11 +2446,15 @@ impl GameState {
     }
 
     /// La matière exotique s'accumule en temps réel, même jeu fermé.
-    fn accrue_exotic(&mut self, secs: f64) {
+    fn accrue_exotic(&mut self, catalog: &Catalog, secs: f64) {
         if !self.megastructures_unlocked() || secs <= 0.0 {
             return;
         }
-        let gained = self.grid_effects().exotic_per_hour * secs / 3600.0;
+        let gained = self.grid_effects().exotic_per_hour * secs / 3600.0
+            * self.genesis_product(catalog, |e| match e {
+                GenesisEffect::Exotic(f) => Some(f),
+                _ => None,
+            });
         self.exotic += gained;
         self.exotic_total += gained;
     }
@@ -2843,23 +2867,37 @@ impl GameState {
     }
 
     /// La construction avance en temps réel (même jeu fermé).
+    /// Avec « Chantier perpétuel », l'étape suivante démarre d'elle-même dès
+    /// que la précédente s'achève (le temps en trop compte pour elle).
     fn advance_attractor(&mut self, catalog: &Catalog, secs: f64, events: &mut Vec<DomainEvent>) {
-        let Some(left) = self.attractor_build else {
-            return;
-        };
-        let left = left - secs;
-        if left > 0.0 {
-            self.attractor_build = Some(left);
-            return;
-        }
-        self.attractor_build = None;
-        let stage = self.attractor;
-        self.attractor = (self.attractor + 1).min(catalog.attractor.len());
-        events.push(DomainEvent::AttractorStageDone { stage });
-        self.check_achievements(catalog, events);
-        if self.attractor_awakened(catalog) {
-            self.mark_milestone(3);
-            events.push(DomainEvent::AttractorAwakened);
+        let auto = self.genesis_has(catalog, |e| e == GenesisEffect::AutoAttractor);
+        let mut secs = secs;
+        loop {
+            if self.attractor_build.is_none() {
+                if !(auto && self.can_build_attractor(catalog)) {
+                    return;
+                }
+                self.build_attractor(catalog, events);
+            }
+            let Some(left) = self.attractor_build else {
+                return;
+            };
+            let left = left - secs;
+            if left > 0.0 {
+                self.attractor_build = Some(left);
+                return;
+            }
+            secs = -left;
+            self.attractor_build = None;
+            let stage = self.attractor;
+            self.attractor = (self.attractor + 1).min(catalog.attractor.len());
+            events.push(DomainEvent::AttractorStageDone { stage });
+            self.check_achievements(catalog, events);
+            if self.attractor_awakened(catalog) {
+                self.mark_milestone(3);
+                events.push(DomainEvent::AttractorAwakened);
+                return;
+            }
         }
     }
 
@@ -4406,8 +4444,8 @@ mod tests {
         assert!(s.lab[autonova.index()]);
         assert!(s.lab.iter().filter(|&&d| d).count() >= 5);
         assert_eq!(s.particles, 3);
-        assert_eq!(s.supernovas, 5);
-        assert!((s.wait_factor(&c) - 0.75).abs() < 1e-9);
+        // Sablier d'origine (×0,75) et deux Genèses (×0,9²).
+        assert!((s.wait_factor(&c) - 0.75 * 0.81).abs() < 1e-9);
         // Hors-ligne : comparé au même état sans le nœud.
         let (rate, cap) = s.offline_terms(&c);
         let off = node(&c, "gen_offline");
@@ -4415,6 +4453,32 @@ mod tests {
         let (base_rate, base_cap) = s.offline_terms(&c);
         assert!((rate - base_rate - 0.25).abs() < 1e-9);
         assert!((cap - base_cap - 12.0 * 3600.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn nodes_bought_after_the_genesis_restore_the_last_game() {
+        let (c, mut s, mut ev) = setup();
+        s.awakened = true;
+        let breeze = universe(&c, "breeze");
+        s.universe_keys[breeze.index()] = true;
+        s.map_seed = 11;
+        s.map = starmap::generate(11);
+        s.explored = vec![false; s.map.systems.len()];
+        s.explored[0] = true;
+        s.explored[2] = true;
+        s.relics[5] = Some(3);
+        s.shards = 4;
+        s.genesis(&c, &mut ev);
+        assert_eq!(s.map_seed, 0);
+        assert!(!s.has_universe_key(breeze) && s.relics[5].is_none());
+        s.sparks = 1000;
+        for key in ["gen_keys", "gen_map", "gen_relics"] {
+            s.buy_genesis_node(&c, node(&c, key), &mut ev);
+        }
+        assert!(s.has_universe_key(breeze));
+        assert_eq!(s.map_seed, 11);
+        assert!(s.explored[2]);
+        assert_eq!((s.relics[5], s.shards), (Some(3), 4));
     }
 
     #[test]

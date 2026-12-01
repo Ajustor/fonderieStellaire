@@ -914,7 +914,7 @@ const ACHIEVEMENTS: [(&str, &str, &str, AchievementCondition); 88] = [
 /// Genèses nécessaires, effet). Démarrage, raccourcis et temps dès la première
 /// Genèse ; la puissance à partir de la deuxième, puis de la troisième.
 #[allow(clippy::type_complexity)]
-const GENESIS: [(&str, &str, &str, GenesisBranch, u32, u32, GenesisEffect); 12] = [
+const GENESIS: [(&str, &str, &str, GenesisBranch, u32, u32, GenesisEffect); 13] = [
     (
         "gen_autobuy",
         "Automate inné",
@@ -938,18 +938,18 @@ const GENESIS: [(&str, &str, &str, GenesisBranch, u32, u32, GenesisEffect); 12] 
         "Particules originelles",
         "3 particules primordiales dès le départ",
         GenesisBranch::Start,
-        10,
+        15,
         1,
         GenesisEffect::Particles(crate::genesis::GENESIS_PARTICLES),
     ),
     (
-        "gen_head",
-        "Élan premier",
-        "Chaque cycle commence avec 5 Supernovas d'avance",
+        "gen_attractor",
+        "Chantier perpétuel",
+        "Les étapes du Grand Attracteur s'enchaînent seules, même jeu fermé",
         GenesisBranch::Start,
-        15,
+        10,
         1,
-        GenesisEffect::HeadStart(crate::genesis::GENESIS_HEAD_START),
+        GenesisEffect::AutoAttractor,
     ),
     (
         "gen_lab",
@@ -974,7 +974,7 @@ const GENESIS: [(&str, &str, &str, GenesisBranch, u32, u32, GenesisEffect); 12] 
         "Carte gravée",
         "La Carte stellaire et ses systèmes explorés sont gardés",
         GenesisBranch::Shortcuts,
-        30,
+        15,
         1,
         GenesisEffect::StarMap,
     ),
@@ -983,9 +983,18 @@ const GENESIS: [(&str, &str, &str, GenesisBranch, u32, u32, GenesisEffect); 12] 
         "Reliquaire",
         "Les reliques et les Éclats sont gardés",
         GenesisBranch::Shortcuts,
-        40,
+        20,
         1,
         GenesisEffect::Relics,
+    ),
+    (
+        "gen_exotic",
+        "Forge exotique",
+        "Matière exotique produite ×3",
+        GenesisBranch::Shortcuts,
+        25,
+        1,
+        GenesisEffect::Exotic(3.0),
     ),
     (
         "gen_time",
@@ -2107,7 +2116,7 @@ mod tests {
         assert_eq!(cost, 23);
         assert!(c.upgrade_by_key("hold_0").is_some());
         assert_eq!(c.achievements.len(), 88);
-        assert_eq!(c.genesis.len(), 12);
+        assert_eq!(c.genesis.len(), 13);
         assert_eq!(c.events.len(), 20);
         assert_eq!(c.relics.len(), 16);
         assert_eq!(c.universes.len(), 16);

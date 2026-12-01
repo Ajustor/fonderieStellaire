@@ -24,6 +24,8 @@ pub struct SimConfig {
     /// Heures jouées par jour ; le reste du temps, le jeu est fermé (gains
     /// hors-ligne). `None` : jeu continu. Les durées sont alors en jours réels.
     pub daily_hours: Option<f64>,
+    /// Genèses à enchaîner après l'Éveil du Cosmos (0 : une seule partie).
+    pub geneses: u32,
 }
 
 impl Default for SimConfig {
@@ -33,6 +35,7 @@ impl Default for SimConfig {
             clicks_per_sec: 1.0,
             seed: 0x5EED_F00D,
             daily_hours: None,
+            geneses: 0,
         }
     }
 }
@@ -71,6 +74,23 @@ impl Rng {
     }
 }
 
+/// Ordre d'achat de l'Arbre de la Genèse par le simulateur.
+const GENESIS_PRIORITY: [&str; 13] = [
+    "gen_autobuy",
+    "gen_autonova",
+    "gen_attractor",
+    "gen_map",
+    "gen_relics",
+    "gen_exotic",
+    "gen_time",
+    "gen_lab",
+    "gen_offline",
+    "gen_keys",
+    "gen_particles",
+    "gen_prod",
+    "gen_frag",
+];
+
 /// Pas de temps : fin au début (achats fréquents), plus large ensuite.
 fn step_for(t: f64) -> f64 {
     if t < 2.0 * 3600.0 {
@@ -88,7 +108,13 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
     let mut ev: Vec<DomainEvent> = Vec::new();
     let mut report = SimReport::default();
     let mut seen: Vec<String> = Vec::new();
-    let mut mark = |report: &mut SimReport, label: String, at: f64| {
+    // Après une Genèse, les étapes reviennent : préfixées par « G1 · »…
+    let mut mark = |report: &mut SimReport, genesis: u32, label: String, at: f64| {
+        let label = if genesis > 0 {
+            format!("G{genesis} · {label}")
+        } else {
+            label
+        };
         if !seen.contains(&label) {
             seen.push(label.clone());
             report.milestones.push(Milestone { label, at });
@@ -101,6 +127,7 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
     let mut t = 0.0;
 
     let mut session = 0.0;
+    let mut genesis_now = false;
     while t < cfg.max_secs {
         let dt = step_for(t);
         t += dt;
@@ -266,9 +293,9 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
                     report.supernovas_total += 1;
                     let n = report.supernovas_total;
                     if n == 1 {
-                        mark(&mut report, "1re Supernova".into(), t);
+                        mark(&mut report, s.genesis, "1re Supernova".into(), t);
                     } else if n == 15 {
-                        mark(&mut report, "15e Supernova".into(), t);
+                        mark(&mut report, s.genesis, "15e Supernova".into(), t);
                     }
                 }
                 DomainEvent::BigCrunch { crunches } => {
@@ -279,28 +306,28 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
                         } else {
                             format!("{crunches}e Big Crunch")
                         };
-                        mark(&mut report, label, t);
+                        mark(&mut report, s.genesis, label, t);
                     }
                 }
                 DomainEvent::LabResearchDone { .. } if s.lab.iter().all(|&d| d) => {
-                    mark(&mut report, "Laboratoire complet".into(), t);
+                    mark(&mut report, s.genesis, "Laboratoire complet".into(), t);
                 }
                 DomainEvent::UniverseKeyEarned { universe } => {
                     let name = catalog
                         .universe(*universe)
                         .map(|u| u.key_name)
                         .unwrap_or("?");
-                    mark(&mut report, name.to_string(), t);
+                    mark(&mut report, s.genesis, name.to_string(), t);
                 }
                 DomainEvent::BigBang { .. } => {
                     let n = s.big_bangs;
                     if n == 1 || n.is_multiple_of(5) {
-                        mark(&mut report, format!("Big Bang n°{n}"), t);
+                        mark(&mut report, s.genesis, format!("Big Bang n°{n}"), t);
                     }
                 }
                 DomainEvent::GeneratorForged { generator } => {
                     let name = catalog.generator(*generator).map(|g| g.name).unwrap_or("?");
-                    mark(&mut report, format!("Forge : {name}"), t);
+                    mark(&mut report, s.genesis, format!("Forge : {name}"), t);
                 }
                 DomainEvent::AttractorStageDone { stage } => {
                     let name = catalog
@@ -309,20 +336,31 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
                         .unwrap_or("?");
                     mark(
                         &mut report,
+                        s.genesis,
                         format!("Attracteur {}/7 : {name}", stage + 1),
                         t,
                     );
                 }
                 DomainEvent::AttractorAwakened => {
-                    mark(&mut report, "Fin de l'Acte II".into(), t);
+                    mark(&mut report, s.genesis, "Fin de l'Acte II".into(), t);
                 }
                 DomainEvent::ExpeditionReturned { success: true, .. } => {
                     let n = s.explored_count();
                     if n >= 1 {
-                        mark(&mut report, "Carte : 1er système exploré".into(), t);
+                        mark(
+                            &mut report,
+                            s.genesis,
+                            "Carte : 1er système exploré".into(),
+                            t,
+                        );
                     }
                     if n >= 10 {
-                        mark(&mut report, "Carte : 10 systèmes explorés".into(), t);
+                        mark(
+                            &mut report,
+                            s.genesis,
+                            "Carte : 10 systèmes explorés".into(),
+                            t,
+                        );
                     }
                 }
                 DomainEvent::AchievementUnlocked { achievement } => {
@@ -331,62 +369,107 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
                     }
                 }
                 DomainEvent::StarMapCompleted => {
-                    mark(&mut report, "Carte stellaire complète".into(), t);
+                    mark(&mut report, s.genesis, "Carte stellaire complète".into(), t);
                 }
                 DomainEvent::RelicFound { .. } => {
                     let n = s.relics_owned();
                     if n >= 1 {
-                        mark(&mut report, "1re relique".into(), t);
+                        mark(&mut report, s.genesis, "1re relique".into(), t);
                     }
                     if n >= 8 {
-                        mark(&mut report, "8 reliques".into(), t);
+                        mark(&mut report, s.genesis, "8 reliques".into(), t);
                     }
                     if n >= catalog.relics.len() {
-                        mark(&mut report, "Collection de reliques complète".into(), t);
+                        mark(
+                            &mut report,
+                            s.genesis,
+                            "Collection de reliques complète".into(),
+                            t,
+                        );
                     }
                 }
                 DomainEvent::CosmicEventResolved { .. } => {
                     if s.events_resolved == 1 {
-                        mark(&mut report, "1er événement cosmique".into(), t);
+                        mark(&mut report, s.genesis, "1er événement cosmique".into(), t);
                     }
                 }
                 DomainEvent::ConvergenceStarted => {
-                    mark(&mut report, "Convergence lancée".into(), t);
+                    mark(&mut report, s.genesis, "Convergence lancée".into(), t);
                 }
                 DomainEvent::ConvergenceDone => {
-                    mark(&mut report, "Fin de l'Acte III (Convergence)".into(), t);
+                    mark(
+                        &mut report,
+                        s.genesis,
+                        "Fin de l'Acte III (Convergence)".into(),
+                        t,
+                    );
                 }
                 DomainEvent::StructurePlaced { kind, .. } => {
                     let n = s.structures_built();
                     if n == 1 {
-                        mark(&mut report, "1re mégastructure".into(), t);
+                        mark(&mut report, s.genesis, "1re mégastructure".into(), t);
                     }
                     if *kind == domain::StructureKind::Core {
-                        mark(&mut report, "Cœur stellaire".into(), t);
+                        mark(&mut report, s.genesis, "Cœur stellaire".into(), t);
                     }
                     if n >= 20 {
-                        mark(&mut report, "20 mégastructures".into(), t);
+                        mark(&mut report, s.genesis, "20 mégastructures".into(), t);
                     }
                     if n >= domain::megastructure::CELLS {
-                        mark(&mut report, "Grille complète".into(), t);
+                        mark(&mut report, s.genesis, "Grille complète".into(), t);
                     }
                 }
                 DomainEvent::AwakeningStarted => {
-                    mark(&mut report, "Éveil du Cosmos lancé".into(), t);
+                    mark(&mut report, s.genesis, "Éveil du Cosmos lancé".into(), t);
                 }
                 DomainEvent::CosmosAwakened => {
                     mark(
                         &mut report,
+                        s.genesis,
                         "Fin de l'Acte IV (le Cosmos s'éveille)".into(),
                         t,
                     );
-                    report.finished = true;
+                    if s.genesis >= cfg.geneses {
+                        report.finished = true;
+                    } else {
+                        genesis_now = true;
+                    }
                 }
                 _ => {}
             }
         }
         if report.finished {
             break;
+        }
+        if genesis_now {
+            genesis_now = false;
+            let sparks = s.sparks_available();
+            s.genesis(catalog, &mut ev);
+            mark(
+                &mut report,
+                0,
+                format!("Genèse n°{} (+{sparks} Étincelles)", s.genesis),
+                t,
+            );
+            last_nova = t;
+        }
+        // Arbre de la Genèse : dans l'ordre d'un joueur qui veut aller vite
+        // (automates, raccourcis des Actes II à IV, puis le confort).
+        for key in GENESIS_PRIORITY {
+            let Some(id) = catalog.genesis_by_key(key) else {
+                continue;
+            };
+            let owned = s.genesis_tree.get(id.index()).copied().unwrap_or(false);
+            let unlocked = catalog
+                .genesis_node(id)
+                .is_some_and(|n| s.genesis >= n.requires);
+            if owned || !unlocked {
+                continue;
+            }
+            if !s.can_buy_genesis_node(catalog, id) {
+                break;
+            }
+            s.buy_genesis_node(catalog, id, &mut ev);
         }
         if t - last_progress >= 3600.0 {
             last_progress = t;

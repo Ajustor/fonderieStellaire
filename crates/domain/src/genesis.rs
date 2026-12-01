@@ -7,11 +7,22 @@ pub const GENESIS_PRODUCTION: f64 = 10.0;
 /// Fragments multipliés par Genèse (cumulés : ×2, ×4, ×8…).
 pub const GENESIS_FRAGMENTS: f64 = 2.0;
 /// Étincelles de base d'une Genèse.
-pub const SPARKS_BASE: u32 = 10;
-/// Supernovas d'avance du nœud « Départ lancé ».
-pub const GENESIS_HEAD_START: u32 = 5;
+pub const SPARKS_BASE: u32 = 30;
+/// Attentes réelles multipliées par Genèse (cumulées : ×0,9, ×0,81…).
+pub const GENESIS_WAITS: f64 = 0.9;
 /// Particules primordiales du nœud « Particules originelles ».
 pub const GENESIS_PARTICLES: u32 = 3;
+
+/// Ce que la dernière partie laisse derrière elle : les nœuds « gardés »
+/// (Clés faciles, carte, reliques) le restaurent, même achetés après la Genèse.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GenesisArchive {
+    pub map_seed: u64,
+    pub explored: Vec<bool>,
+    pub relics: Vec<Option<u8>>,
+    pub shards: u32,
+    pub keys: Vec<bool>,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct GenesisNodeId(pub usize);
@@ -31,8 +42,8 @@ pub enum GenesisEffect {
     AutoSupernova,
     /// Particules primordiales au départ.
     Particles(u32),
-    /// Supernovas d'avance à chaque cycle (comme « Départ lancé »).
-    HeadStart(u32),
+    /// Les étapes du Grand Attracteur s'enchaînent seules, même jeu fermé.
+    AutoAttractor,
     /// Les N recherches les moins chères du Laboratoire sont faites au départ.
     Laboratory(usize),
     /// Les Clés des univers faciles sont gardées.
@@ -41,6 +52,8 @@ pub enum GenesisEffect {
     StarMap,
     /// Les reliques (et les Éclats) sont gardées.
     Relics,
+    /// Matière exotique produite multipliée.
+    Exotic(f64),
     /// Attentes réelles multipliées.
     Waits(f64),
     /// Hors-ligne : heures de plafond et rendement en plus.
@@ -86,7 +99,7 @@ pub struct GenesisNodeDef {
     pub effect: GenesisEffect,
 }
 
-/// Étincelles d'une Genèse : 10, plus une par Clé, une par tranche de deux
+/// Étincelles d'une Genèse : 30, plus une par Clé, une par tranche de deux
 /// mégastructures, et une par tranche de 10 chiffres de poussière récoltée
 /// pendant la partie.
 pub fn sparks_for(keys: usize, structures: usize, stardust: f64) -> u32 {
@@ -104,8 +117,8 @@ mod tests {
 
     #[test]
     fn sparks_add_keys_structures_and_digits() {
-        assert_eq!(sparks_for(0, 0, 0.0), 10);
-        assert_eq!(sparks_for(15, 21, 1e150), 10 + 15 + 10 + 15);
-        assert_eq!(sparks_for(0, 0, f64::INFINITY), 10);
+        assert_eq!(sparks_for(0, 0, 0.0), 30);
+        assert_eq!(sparks_for(15, 21, 1e150), 30 + 15 + 10 + 15);
+        assert_eq!(sparks_for(0, 0, f64::INFINITY), 30);
     }
 }

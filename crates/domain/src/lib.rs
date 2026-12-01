@@ -35,7 +35,7 @@ pub use cosmic::{Boost, BoostKind, CosmicEventDef, EventChoice, EventEffect};
 pub use cosmos::{AttractorEffect, AttractorStage};
 pub use events::{DomainEvent, PurchaseTarget, RelicOutcome};
 pub use generator::{BuyMode, GeneratorDef, GeneratorId};
-pub use genesis::{GenesisBranch, GenesisEffect, GenesisNodeDef, GenesisNodeId};
+pub use genesis::{GenesisArchive, GenesisBranch, GenesisEffect, GenesisNodeDef, GenesisNodeId};
 pub use lab::{LabDef, LabEffect, LabId};
 pub use megastructure::{GridEffects, StructureKind};
 pub use perk::{PerkDef, PerkEffect, PerkId};

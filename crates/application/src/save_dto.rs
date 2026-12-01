@@ -131,6 +131,12 @@ pub struct SaveData {
     pub genesis_total_start: f64,
     /// Partie la plus courte terminée par une Genèse (0 : aucune).
     pub genesis_best: f64,
+    /// Partie précédente (carte, systèmes explorés, reliques, Éclats, Clés).
+    pub archive_map_seed: u64,
+    pub archive_explored: Vec<usize>,
+    pub archive_relics: Vec<(String, u8)>,
+    pub archive_shards: u32,
+    pub archive_keys: Vec<String>,
     /// Éveil du Cosmos : secondes restantes (0 : aucun), achevé.
     pub awakening_left: f64,
     pub awakened: bool,
@@ -336,6 +342,42 @@ impl SaveData {
             genesis_started: state.genesis_started,
             genesis_total_start: state.genesis_total_start,
             genesis_best: state.genesis_best.unwrap_or(0.0),
+            archive_map_seed: state.archive.map_seed,
+            archive_explored: state
+                .archive
+                .explored
+                .iter()
+                .enumerate()
+                .filter(|(_, &e)| e)
+                .map(|(i, _)| i)
+                .collect(),
+            archive_relics: catalog
+                .relics
+                .iter()
+                .filter_map(|r| {
+                    state
+                        .archive
+                        .relics
+                        .get(r.id.index())
+                        .copied()
+                        .flatten()
+                        .map(|k| (r.key.to_string(), k))
+                })
+                .collect(),
+            archive_shards: state.archive.shards,
+            archive_keys: catalog
+                .universes
+                .iter()
+                .filter(|u| {
+                    state
+                        .archive
+                        .keys
+                        .get(u.id.index())
+                        .copied()
+                        .unwrap_or(false)
+                })
+                .map(|u| u.key.to_string())
+                .collect(),
             awakening_left: state.awakening.unwrap_or(0.0),
             awakened: state.awakened,
         }
@@ -508,6 +550,31 @@ impl SaveData {
         s.genesis_total_start = self.genesis_total_start.clamp(0.0, self.total_all.max(0.0));
         s.genesis_best =
             (self.genesis_best.is_finite() && self.genesis_best > 0.0).then_some(self.genesis_best);
+        s.archive.map_seed = self.archive_map_seed;
+        if self.archive_map_seed != 0 {
+            let n = domain::starmap::generate(self.archive_map_seed)
+                .systems
+                .len();
+            s.archive.explored = vec![false; n];
+            for &i in &self.archive_explored {
+                if let Some(e) = s.archive.explored.get_mut(i) {
+                    *e = true;
+                }
+            }
+        }
+        s.archive.relics = vec![None; catalog.relics.len()];
+        for (key, rarity) in &self.archive_relics {
+            if let Some(id) = catalog.relic_by_key(key) {
+                s.archive.relics[id.index()] = Some((*rarity).min(3));
+            }
+        }
+        s.archive.shards = self.archive_shards;
+        s.archive.keys = vec![false; catalog.universes.len()];
+        for key in &self.archive_keys {
+            if let Some(id) = catalog.universe_by_key(key) {
+                s.archive.keys[id.index()] = true;
+            }
+        }
         s.awakening = (self.awakening_left > 0.0).then_some(self.awakening_left);
         s.awakened = self.awakened;
         s.exotic_total = self.exotic_total;
@@ -621,6 +688,10 @@ mod tests {
         st.sparks = 17;
         st.genesis_tree[1] = true;
         st.genesis_best = Some(99.0);
+        st.archive.map_seed = 5;
+        st.archive.explored = vec![true, false, true];
+        st.archive.relics = vec![None, Some(2)];
+        st.archive.keys = vec![false, true];
         st.universe = c.universe_by_key("abyss").unwrap();
         st.universe_crunches = 5;
         st.nova_cooldown_left = 42.0;
@@ -633,6 +704,10 @@ mod tests {
         assert_eq!((back.genesis, back.sparks), (2, 17));
         assert!(back.genesis_tree[1] && !back.genesis_tree[0]);
         assert_eq!(back.genesis_best, Some(99.0));
+        assert_eq!(back.archive.map_seed, 5);
+        assert!(back.archive.explored[2] && !back.archive.explored[1]);
+        assert_eq!(back.archive.relics[1], Some(2));
+        assert!(back.archive.keys[1]);
         let mut st = GameState::new(&c);
         st.events_seen[3] = true;
         let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);

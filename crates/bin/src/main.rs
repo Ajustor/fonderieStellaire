@@ -30,6 +30,8 @@ Usage : fonderie-stellaire [option]
   --simulate [h/jour]  simuler une partie complète et afficher le rythme :
                        en jeu continu, ou avec N heures de jeu par jour
                        (le reste du temps, le jeu est fermé)
+  --simulate-geneses <n> [h/jour]
+                       pareil, en enchaînant n Nouvelles Genèses
   --version            afficher la version
   --help               afficher cette aide
 
@@ -103,11 +105,13 @@ fn link(repo: &JsonSaveRepository, code: Option<&str>) -> Result<(), Box<dyn Err
 }
 
 /// `--simulate` : une partie entière jouée par une stratégie automatique.
-fn simulate(daily_hours: Option<f64>) {
+fn simulate(daily_hours: Option<f64>, geneses: u32) {
     let catalog = domain::Catalog::standard();
+    let days = if daily_hours.is_some() { 180.0 } else { 60.0 } * f64::from(geneses + 1);
     let cfg = SimConfig {
         daily_hours,
-        max_secs: if daily_hours.is_some() { 180.0 } else { 60.0 } * 86_400.0,
+        geneses,
+        max_secs: days * 86_400.0,
         ..SimConfig::default()
     };
     match daily_hours {
@@ -175,7 +179,16 @@ fn run() -> Result<(), Box<dyn Error>> {
             "--unlink" => return link(&JsonSaveRepository::default_location()?, None),
             "--simulate" => {
                 let hours = it.next().and_then(|d| d.parse::<f64>().ok());
-                simulate(hours.map(|h| h.clamp(0.5, 24.0)));
+                simulate(hours.map(|h| h.clamp(0.5, 24.0)), 0);
+                return Ok(());
+            }
+            "--simulate-geneses" => {
+                let n = it
+                    .next()
+                    .and_then(|d| d.parse::<u32>().ok())
+                    .ok_or_else(|| format!("--simulate-geneses attend un nombre\n\n{USAGE}"))?;
+                let hours = it.next().and_then(|d| d.parse::<f64>().ok());
+                simulate(hours.map(|h| h.clamp(0.5, 24.0)), n.min(10));
                 return Ok(());
             }
             "-V" | "--version" => {
