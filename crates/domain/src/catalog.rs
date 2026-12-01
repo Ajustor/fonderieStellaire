@@ -998,7 +998,7 @@ fn universes() -> Vec<UniverseDef> {
                 production: 4.0,
                 ..n
             },
-            goal(5, 15),
+            goal(8, 15),
             "Clé de gravité",
             Some(KeyReward::GeneratorDiscount(0.75)),
             "Générateurs 25 % moins chers partout",
@@ -1014,7 +1014,7 @@ fn universes() -> Vec<UniverseDef> {
                 no_upgrades: true,
                 ..n
             },
-            goal(6, 0),
+            goal(10, 0),
             "Clé des sables",
             Some(KeyReward::Production(2.0)),
             "Production ×2 partout",
@@ -1030,7 +1030,7 @@ fn universes() -> Vec<UniverseDef> {
                 fragments: 2.0,
                 ..n
             },
-            goal(6, 0),
+            goal(10, 0),
             "Clé de l'Atelier",
             Some(KeyReward::PerkDiscount(0.75)),
             "Atelier 25 % moins cher partout",
@@ -1045,7 +1045,7 @@ fn universes() -> Vec<UniverseDef> {
                 dark_matter: 0.5,
                 ..n
             },
-            goal(8, 0),
+            goal(12, 0),
             "Clé de la brume",
             Some(KeyReward::DarkMatter(1.1)),
             "Matière noire ×2,2 par Big Crunch au lieu de ×2",
@@ -1061,7 +1061,7 @@ fn universes() -> Vec<UniverseDef> {
                 fragments: 0.5,
                 ..n
             },
-            goal(8, 12),
+            goal(12, 12),
             "Clé de l'écho",
             Some(KeyReward::CrunchSupernovas(9)),
             "Big Crunch dès 9 Supernovas partout",

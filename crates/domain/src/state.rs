@@ -35,6 +35,9 @@ use crate::upgrade::{Effect, UpgradeId};
 const ACHIEVEMENT_CHECK_INTERVAL: f64 = 1.0;
 /// Intervalle entre deux passages de l'automate d'achat.
 const AUTOBUY_INTERVAL: f64 = 1.0;
+/// Pendant l'absence, les automatismes jouent au plus 8 h, par pas d'une minute.
+pub const OFFLINE_AUTOMATION_SECS: f64 = 8.0 * 3600.0;
+const OFFLINE_STEP_SECS: f64 = 60.0;
 /// Récolte maintenue : au-delà de cet écart entre deux répétitions, la touche
 /// a été relâchée et la cadence repart (pas de rattrapage). La répétition du
 /// clavier, elle, arrive au moins 20 fois par seconde.
@@ -114,7 +117,7 @@ pub struct GameState {
     /// Big Crunch faits dans l'univers en cours depuis qu'on y est entré.
     pub universe_crunches: u32,
     /// Secondes avant la prochaine Supernova possible (univers qui les
-    /// espacent ; non sauvegardé).
+    /// espacent).
     pub nova_cooldown_left: f64,
     /// `play_time` du début du cycle (pour l'entropie).
     pub run_started: f64,
@@ -1260,6 +1263,7 @@ impl GameState {
         if !elapsed_secs.is_finite() || elapsed_secs <= 0.0 {
             return;
         }
+        self.nova_cooldown_left = (self.nova_cooldown_left - elapsed_secs).max(0.0);
         // Les recherches et le Grand Attracteur avancent en temps réel, même jeu fermé.
         self.advance_research(catalog, elapsed_secs, events);
         self.advance_attractor(catalog, elapsed_secs, events);
@@ -1278,11 +1282,25 @@ impl GameState {
         }
         let (rate, cap) = self.offline_terms(catalog);
         let seconds = elapsed_secs.min(cap);
-        let amount = economy::steady_production(catalog, self) * seconds * rate;
+        // Automatismes : ils jouent les premières heures de l'absence, à la
+        // vitesse hors-ligne ; le reste rapporte une somme fixe.
+        let automated = if self.offline_automation_active(catalog) {
+            seconds.min(OFFLINE_AUTOMATION_SECS)
+        } else {
+            0.0
+        };
+        let total_before = self.total_all;
+        let unplayed = if automated > 0.0 {
+            self.run_offline_automation(catalog, automated, rate, events)
+        } else {
+            0.0
+        };
+        let rest = seconds - automated + unplayed;
+        self.earn(economy::steady_production(catalog, self) * rest * rate);
+        let amount = self.total_all - total_before;
         if amount <= 0.0 {
             return;
         }
-        self.earn(amount);
         events.push(DomainEvent::OfflineGains {
             seconds: elapsed_secs,
             amount,
@@ -1294,6 +1312,68 @@ impl GameState {
             .iter()
             .map(|g| self.is_visible(catalog, g.id))
             .collect();
+    }
+
+    /// Les automatismes tournent-ils pendant l'absence ? (achat automatique
+    /// actif et Supernova automatique, hors univers « Silence »)
+    pub fn offline_automation_active(&self, catalog: &Catalog) -> bool {
+        if self.rules(catalog).no_automation {
+            return false;
+        }
+        // Il faut l'achat automatique (sinon une Supernova laisserait les
+        // générateurs à zéro) et la Supernova automatique : sans elle, une
+        // nuit de croissance finirait en une seule grosse Supernova, qui
+        // éloigne les suivantes.
+        self.autobuy
+            && self.autobuy_unlocked(catalog)
+            && self.lab_active(catalog, LabEffect::AutoSupernova)
+    }
+
+    /// Joue `secs` secondes d'absence par pas d'une minute : production à
+    /// `rate`, achat automatique, automatismes du Laboratoire. Seuls un résumé,
+    /// les succès et les Clés remontent. Renvoie les secondes non jouées
+    /// (automate perdu en route), payées ensuite en somme fixe.
+    fn run_offline_automation(
+        &mut self,
+        catalog: &Catalog,
+        secs: f64,
+        rate: f64,
+        events: &mut Vec<DomainEvent>,
+    ) -> f64 {
+        let mut inner = Vec::new();
+        let (mut supernovas, mut crunches, mut big_bangs, mut purchases) = (0, 0, 0, 0u64);
+        let mut left = secs;
+        while left > 0.0 {
+            let step = left.min(OFFLINE_STEP_SECS);
+            left -= step;
+            self.earn(economy::steady_production(catalog, self) * step * rate);
+            self.nova_cooldown_left = (self.nova_cooldown_left - step).max(0.0);
+            // Un Big Crunch peut emporter l'automate (Atelier remis à zéro).
+            if !(self.autobuy && self.autobuy_unlocked(catalog)) {
+                break;
+            }
+            self.run_autobuyer(catalog, &mut inner);
+            self.run_lab_automation(catalog, &mut inner);
+            for ev in inner.drain(..) {
+                match ev {
+                    DomainEvent::Supernova { .. } => supernovas += 1,
+                    DomainEvent::BigCrunch { .. } => crunches += 1,
+                    DomainEvent::BigBang { .. } => big_bangs += 1,
+                    DomainEvent::Purchased { count, .. } => purchases += count,
+                    DomainEvent::UpgradePurchased { .. } => purchases += 1,
+                    e @ (DomainEvent::AchievementUnlocked { .. }
+                    | DomainEvent::UniverseKeyEarned { .. }) => events.push(e),
+                    _ => {}
+                }
+            }
+        }
+        events.push(DomainEvent::OfflineAutomation {
+            supernovas,
+            crunches,
+            big_bangs,
+            purchases,
+        });
+        left
     }
 
     /// Achète toutes les améliorations abordables, de la moins chère à la plus chère.
@@ -3668,7 +3748,7 @@ mod tests {
         s.lab[lab(&c, "lab_autobang").index()] = true;
         let gravity = universe(&c, "gravity");
         let goal = c.universe(gravity).unwrap().key_goal;
-        assert_eq!((goal.crunches, goal.supernovas), (5, 15));
+        assert_eq!((goal.crunches, goal.supernovas), (8, 15));
         s.big_bangs = 1;
         s.universe = gravity;
         s.crunches = 5;
@@ -3677,7 +3757,7 @@ mod tests {
         assert_eq!(s.crunches, 6, "il manque des Big Crunch : on continue");
         assert_eq!(s.universe_crunches, 1);
         assert_eq!(s.universe, gravity, "le Big Crunch garde l'univers");
-        s.universe_crunches = 5;
+        s.universe_crunches = 8;
         s.supernovas = 10;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.crunches, 6, "il ne manque que des Supernovas : on attend");
@@ -3935,6 +4015,57 @@ mod tests {
     }
 
     #[test]
+    fn automation_keeps_playing_during_the_absence() {
+        let c = Catalog::standard();
+        let mut s = autobuying_state(&c);
+        let mut ev = Vec::new();
+        s.lab[lab(&c, "lab_autonova").index()] = true;
+        s.crunches = 3;
+        s.owned = vec![200, 150, 120, 100, 80, 60, 0, 0, 0];
+        s.supernovas = 3;
+        s.apply_offline(&c, 10.0 * 3600.0, &mut ev);
+        let summary = ev.iter().find_map(|e| match e {
+            DomainEvent::OfflineAutomation {
+                supernovas,
+                purchases,
+                ..
+            } => Some((*supernovas, *purchases)),
+            _ => None,
+        });
+        let (novas, bought) = summary.expect("résumé des automatismes");
+        assert!(
+            novas > 0 && bought > 0,
+            "{novas} Supernovas, {bought} achats"
+        );
+        assert!(s.supernovas > 3);
+        assert!(ev
+            .iter()
+            .any(|e| matches!(e, DomainEvent::OfflineGains { amount, .. } if *amount > 0.0)));
+        assert!(
+            !ev.iter()
+                .any(|e| matches!(e, DomainEvent::Purchased { .. })),
+            "seul le résumé remonte"
+        );
+    }
+
+    #[test]
+    fn no_automation_no_offline_play() {
+        let (c, mut s, mut ev) = setup();
+        s.owned[0] = 10;
+        s.apply_offline(&c, 3600.0, &mut ev);
+        assert!(!ev
+            .iter()
+            .any(|e| matches!(e, DomainEvent::OfflineAutomation { .. })));
+        // Silence : les automatismes se taisent aussi hors ligne.
+        let mut s = autobuying_state(&c);
+        s.universe = universe(&c, "silence");
+        let owned = s.owned.clone();
+        ev.clear();
+        s.apply_offline(&c, 3600.0, &mut ev);
+        assert_eq!(s.owned, owned);
+    }
+
+    #[test]
     fn new_key_rewards_apply() {
         let (c, mut s, mut ev) = setup();
         s.owned[1] = 10;
@@ -4006,8 +4137,8 @@ mod tests {
         let desert = universe(&c, "desert");
         s.crunches = 10;
         s.big_bang(&c, desert, &mut ev);
-        // 6 Big Crunch dans le Désert → Clé des sables.
-        for _ in 0..5 {
+        // 10 Big Crunch dans le Désert → Clé des sables.
+        for _ in 0..9 {
             s.supernovas = 10;
             s.big_crunch(&c, &mut ev);
         }
@@ -4035,7 +4166,7 @@ mod tests {
         let gravity = universe(&c, "gravity");
         s.crunches = 10;
         s.big_bang(&c, gravity, &mut ev);
-        s.universe_crunches = 5;
+        s.universe_crunches = 8;
         s.supernovas = 14;
         s.total_run = 1e14;
         ev.clear();

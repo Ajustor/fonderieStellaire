@@ -1679,7 +1679,7 @@ fn option_row(
 
 fn render_options(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {
     let snap = ctx.snap;
-    let rows: [(String, String, String, Rgb, Hit); 9] = [
+    let rows: [(String, String, String, Rgb, Hit); 10] = [
         (
             "Couleurs".into(),
             crate::fx::palette::mode_name(snap.color_mode).to_string(),
@@ -1738,6 +1738,21 @@ fn render_options(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {
             },
             theme::FOCUS,
             Hit::ToggleQuietToasts,
+        ),
+        (
+            "Rappels".into(),
+            if snap.reminders_off {
+                "coupés".into()
+            } else {
+                "recherche, flottes, chantiers terminés".into()
+            },
+            if snap.reminders_off {
+                "Activer".into()
+            } else {
+                "Couper".into()
+            },
+            theme::FOCUS,
+            Hit::ToggleReminders,
         ),
         (
             "Sons".into(),

@@ -232,12 +232,24 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, vis: &mut Visuals) {
         row_limit[0] = x;
     }
     let n = snap.fragments_available;
-    let nova = format!(
-        "Supernova : +{} fragment{}",
-        fmt::short(n),
-        if n >= 2.0 { "s" } else { "" }
-    );
-    let nova_color = if n >= 1.0 {
+    let cooling = n >= 1.0 && snap.nova_cooldown > 0.0;
+    let nova = if cooling {
+        format!(
+            "Supernova dans {} : +{} fragment{}",
+            fmt::duration(snap.nova_cooldown.ceil()),
+            fmt::short(n),
+            if n >= 2.0 { "s" } else { "" }
+        )
+    } else {
+        format!(
+            "Supernova : +{} fragment{}",
+            fmt::short(n),
+            if n >= 2.0 { "s" } else { "" }
+        )
+    };
+    let nova_color = if cooling {
+        theme::GREY
+    } else if n >= 1.0 {
         theme::PINK.lerp(theme::WHITE, 0.25 * (0.5 + 0.5 * (now * 3.0).sin()))
     } else {
         theme::GREY

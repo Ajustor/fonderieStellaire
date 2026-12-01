@@ -796,7 +796,7 @@ fn v0_8_portals_universes_and_key_ceremony() {
     println!("{text}");
     assert!(text.contains("BIG BANG : CHOISIS TON UNIVERS"), "{text}");
     assert!(text.contains("Gravité forte"));
-    assert!(text.contains("Moyen · Clé : 5 Big"), "{text}");
+    assert!(text.contains("Moyen · Clé : 8 Big"), "{text}");
     assert!(
         text.contains('▓') || text.contains('▒'),
         "les vortex sont dessinés"
@@ -2056,4 +2056,20 @@ fn an_automatic_big_crunch_shows_in_the_sky() {
     }
     assert_eq!(app.snapshot().crunches, 2, "Big Crunch automatique");
     assert!(seen, "le ciel annonce le Big Crunch automatique");
+}
+
+#[test]
+fn the_header_shows_when_the_next_supernova_is_possible() {
+    let mut save = advanced_save();
+    save.total_run = 1e15;
+    save.big_bangs = 1;
+    save.universe = "entropy".into();
+    save.nova_cooldown = 42.0;
+    let mut app = app_with(Some(save));
+    app.set_time(100.0);
+    app.enter_game_now();
+    app.update(0.033);
+    let _ = render(&mut app, 120, 36);
+    let text = render(&mut app, 120, 36);
+    assert!(text.contains("Supernova dans 42s"), "{text}");
 }

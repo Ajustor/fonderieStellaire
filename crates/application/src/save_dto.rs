@@ -38,6 +38,7 @@ pub struct SaveData {
     pub buy_mode: u8,
     /// Annonces d'achats et de déblocages masquées.
     pub quiet_toasts: bool,
+    pub reminders_off: bool,
     /// Sons coupés dans les options.
     pub sound_off: bool,
     /// Volume des sons en % (0 : par défaut).
@@ -71,6 +72,8 @@ pub struct SaveData {
     pub universe_keys: Vec<String>,
     /// Big Crunch faits dans l'univers en cours (absent : 0).
     pub universe_crunches: u32,
+    /// Secondes avant la prochaine Supernova (univers qui les espacent).
+    pub nova_cooldown: f64,
     pub run_started: f64,
     /// Big Bang, particules, forges (index des générateurs) et Grand Attracteur.
     pub big_bangs: u32,
@@ -162,6 +165,7 @@ impl SaveData {
             frame_rate: 0,
             buy_mode: 0,
             quiet_toasts: false,
+            reminders_off: false,
             sound_off: false,
             volume: 0,
             perks: catalog
@@ -224,6 +228,7 @@ impl SaveData {
                 .map(|u| u.key.to_string())
                 .collect(),
             universe_crunches: state.universe_crunches,
+            nova_cooldown: state.nova_cooldown_left,
             run_started: state.run_started,
             big_bangs: state.big_bangs,
             particles: state.particles,
@@ -376,6 +381,11 @@ impl SaveData {
             }
         }
         s.universe_crunches = self.universe_crunches;
+        s.nova_cooldown_left = if self.nova_cooldown.is_finite() {
+            self.nova_cooldown.clamp(0.0, 3600.0)
+        } else {
+            0.0
+        };
         s.run_started = self.run_started.min(self.play_time);
         s.big_bangs = self.big_bangs;
         // Sauvegardes d'avant le compteur cumulé : 15 Big Crunch par Big Bang
@@ -572,9 +582,11 @@ mod tests {
         st.daily_wins = 6;
         st.universe = c.universe_by_key("abyss").unwrap();
         st.universe_crunches = 5;
+        st.nova_cooldown_left = 42.0;
         let back = SaveData::from_state(&st, &c, 0, false).to_state(&c);
         assert_eq!(back.universe, st.universe);
         assert_eq!(back.universe_crunches, 5);
+        assert_eq!(back.nova_cooldown_left, 42.0);
         assert_eq!(back.crunches_total, 300);
         assert_eq!(back.daily_wins, 6);
         let mut st = GameState::new(&c);

@@ -247,6 +247,8 @@ pub struct GameSnapshot {
     pub reduced_effects: bool,
     /// Annonces d'achats et de déblocages masquées (option mobile).
     pub quiet_toasts: bool,
+    /// Rappels du téléphone coupés.
+    pub reminders_off: bool,
     /// Images par seconde (60, 30, 20 ou 15).
     pub frame_rate: u32,
     /// Sons activés dans les options.

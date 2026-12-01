@@ -1995,6 +1995,11 @@ impl App {
                     theme::GREY,
                 )),
                 DomainEvent::AchievementUnlocked { .. } => achievements += 1,
+                DomainEvent::OfflineAutomation { .. } => {
+                    if let Some(text) = offline_automation_text(d) {
+                        out.push(('⚙', format!("Automatismes : {text}"), theme::PINK));
+                    }
+                }
                 _ => {}
             }
         }
@@ -2251,6 +2256,11 @@ impl App {
         self.vis.sky_banner = Some((label.to_string(), now, color));
     }
 
+    /// Rappels à programmer sur le téléphone à la fermeture.
+    pub fn reminders(&self) -> Vec<application::Reminder> {
+        self.service.reminders()
+    }
+
     /// Particules vivantes (tests des effets).
     #[doc(hidden)]
     pub fn particle_count(&self) -> usize {
@@ -2312,6 +2322,15 @@ impl App {
                 // Aperçu du volume choisi.
                 self.service.fill_snapshot(&mut self.snap);
                 self.play(crate::sound::Sfx::Buy);
+            }
+            GameEvent::RemindersChanged(off) => {
+                let msg = if off {
+                    "Le téléphone ne te préviendra plus"
+                } else {
+                    "Le téléphone te préviendra quand une attente se termine"
+                };
+                self.log(Kind::Info, msg);
+                self.toasts.push(now, theme::CYAN, "Rappels", msg);
             }
             GameEvent::QuietToastsChanged(quiet) => {
                 self.toasts.quiet = quiet && self.mobile.is_some();
@@ -3568,6 +3587,11 @@ impl App {
                     "Il faut 100 M ✦ récoltés pour une Supernova",
                 );
             }
+            DomainEvent::OfflineAutomation { .. } => {
+                if let Some(text) = offline_automation_text(&ev) {
+                    self.log(Kind::Info, format!("Pendant ton absence : {text}"));
+                }
+            }
             DomainEvent::OfflineGains { seconds, amount } => {
                 self.title.offline = Some((seconds, amount));
                 self.log(
@@ -3910,4 +3934,31 @@ pub fn run(
         save_error,
         restart,
     })
+}
+
+/// Résumé des automatismes joués pendant l'absence (rien s'ils n'ont rien fait).
+fn offline_automation_text(ev: &DomainEvent) -> Option<String> {
+    let DomainEvent::OfflineAutomation {
+        supernovas,
+        crunches,
+        big_bangs,
+        purchases,
+    } = *ev
+    else {
+        return None;
+    };
+    let mut parts = Vec::new();
+    if purchases > 0 {
+        parts.push(format!("{} achat(s)", fmt::short(purchases as f64)));
+    }
+    if supernovas > 0 {
+        parts.push(format!("{supernovas} Supernova(s)"));
+    }
+    if crunches > 0 {
+        parts.push(format!("{crunches} Big Crunch"));
+    }
+    if big_bangs > 0 {
+        parts.push(format!("{big_bangs} Big Bang"));
+    }
+    (!parts.is_empty()).then(|| parts.join(", "))
 }
