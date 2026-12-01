@@ -34,6 +34,7 @@ use crate::input::{HoldDetector, Intent, Phase};
 use crate::layout::is_too_small;
 use crate::screens::bigbang::BangSequence;
 use crate::screens::ending::{CreditLine, EndingSequence};
+use crate::screens::finale::{Chapter, FinaleData, FinaleSequence};
 use crate::screens::game::{self, GameView};
 use crate::screens::supernova::{NovaSequence, WAVE_AT};
 use crate::screens::title::TitleScreen;
@@ -280,7 +281,8 @@ impl App {
             || self.ui.portal.is_some()
             || self.vis.key_ceremony.is_some()
             || self.vis.bang.is_some()
-            || self.vis.ending.is_some();
+            || self.vis.ending.is_some()
+            || self.vis.finale.is_some();
         if busy && now > *at - RESTART_FADE {
             // On repousse : le compte à rebours reprendra à la fin de la séquence.
             self.restart_at = self.restart_at.take().map(|(_, v)| (now + 2.0, v));
@@ -519,6 +521,7 @@ impl App {
             || self.vis.nova.is_some()
             || self.vis.bang.is_some()
             || self.vis.ending.is_some()
+            || self.vis.finale.is_some()
             || self.vis.key_ceremony.is_some()
             || self.ui.portal.is_some()
             || self.ui.wipe_at.is_some()
@@ -1097,6 +1100,23 @@ impl App {
 
     fn on_game_intent(&mut self, intent: Intent) {
         let now = self.now;
+        if let Some(f) = self.vis.finale.as_mut() {
+            match intent {
+                Intent::Quit => self.quit = true,
+                Intent::Buy | Intent::Yes if f.inviting(now) => {
+                    self.vis.finale = None;
+                    self.vis.cascade_start = now;
+                    self.open_genesis();
+                }
+                Intent::Escape | Intent::No if f.inviting(now) => {
+                    self.vis.finale = None;
+                    self.vis.cascade_start = now;
+                }
+                Intent::Buy | Intent::Yes | Intent::Escape if f.can_skip(now) => f.skip(now),
+                _ => {}
+            }
+            return;
+        }
         if let Some(e) = self.vis.ending.as_ref() {
             if intent == Intent::Quit {
                 self.quit = true;
@@ -2065,12 +2085,28 @@ impl App {
     }
 
     /// Générique du grand final (fin de l'Acte IV) : toute la partie, acte par acte.
-    fn credits_finale(&self) -> Vec<CreditLine> {
+    /// Après la cinématique : la Genèse, dans la Cosmogonie (ou sa page mobile).
+    pub(crate) fn open_genesis(&mut self) {
+        let now = self.now;
+        if let Some(m) = self.mobile.as_mut() {
+            m.tab = crate::mobile::Tab::Cosmos;
+        }
+        if self.mobile.is_some() {
+            self.mobile_open(crate::mobile::Page::Genesis);
+            return;
+        }
+        self.ui.cosmos = Some(Popup {
+            opened_at: now,
+            closing_at: None,
+        });
+        self.ui.cosmos_sel = cosmos::GENESIS_INDEX;
+        self.ui.cosmos_armed = false;
+    }
+
+    /// Ce que raconte la cinématique de fin : les quatre actes, le
+    /// remerciement, l'invitation.
+    fn finale_data(&self) -> FinaleData {
         let s = &self.snap;
-        let gold = theme::GOLD;
-        let text = theme::TEXT;
-        let muted = theme::MUTED;
-        let line = |t: &str, c, b| (t.to_string(), c, b);
         let at = |i: usize| {
             let t = s.milestones.get(i).copied().unwrap_or(0.0);
             if t > 0.0 {
@@ -2079,78 +2115,72 @@ impl App {
                 "—".to_string()
             }
         };
-        vec![
-            line("✶  LE COSMOS S'ÉVEILLE  ✶", gold, true),
-            line("", text, false),
-            line(
-                "Les mondes que tu as bâtis se mettent à respirer.",
-                text,
-                false,
+        let keys = s.universes.iter().filter(|u| u.key).count();
+        let relics = s.relics.iter().filter(|r| r.rarity.is_some()).count();
+        let built: Vec<bool> = s.grid.iter().map(|c| c.is_some()).collect();
+        let structures = built.iter().filter(|&&b| b).count();
+        let chapter = |title: &str, when: String, lines: Vec<String>| Chapter {
+            title: title.to_string(),
+            when,
+            lines,
+        };
+        let pseudo = self.leaderboard.pseudo().unwrap_or("voyageur").to_string();
+        let mut thanks = vec![
+            format!("Merci, {pseudo} !"),
+            String::new(),
+            format!(
+                "Tu as forgé un cosmos entier en {} de jeu.",
+                fmt::duration(s.play_time)
             ),
-            line(
-                "Ta fonderie n'est plus dans l'univers : elle est l'univers.",
-                text,
-                false,
+            format!(
+                "{} poussières d'étoile · {}/{} succès",
+                fmt::short(s.total_all),
+                s.achievements_unlocked,
+                s.achievements_total
             ),
-            line("", text, false),
-            line("FIN DE L'ACTE IV", theme::PINK, true),
-            line("", text, false),
-            line("Acte I · la poussière et les Supernovas", theme::CYAN, true),
-            (format!("1re Supernova : {}", at(0)), muted, false),
-            line(
-                "Acte II · Big Crunch, Big Bang et Grand Attracteur",
-                theme::CYAN,
-                true,
-            ),
-            (
-                format!(
-                    "1er Big Crunch : {} · 1er Big Bang : {} · éveil de l'Attracteur : {}",
-                    at(1),
-                    at(2),
-                    at(3)
+        ];
+        if s.genesis > 0 {
+            thanks.push(format!("Genèse n°{} accomplie.", s.genesis + 1));
+        }
+        thanks.push(String::new());
+        thanks.push("Chaque clic, chaque Supernova, chaque attente : c'était toi.".into());
+        FinaleData {
+            chapters: vec![
+                chapter(
+                    "ACTE I · LA POUSSIÈRE ET LES SUPERNOVAS",
+                    format!("1re Supernova après {}", at(0)),
+                    vec![format!(
+                        "{} poussières d'étoile récoltées",
+                        fmt::short(s.total_all)
+                    )],
                 ),
-                muted,
-                false,
-            ),
-            line("Acte III · les Routes stellaires", theme::CYAN, true),
-            (
-                format!("{} systèmes explorés · Convergence : {}", s.explored, at(4)),
-                muted,
-                false,
-            ),
-            line("Acte IV · les Architectes", theme::CYAN, true),
-            (
-                format!(
-                    "{} mégastructures · Éveil du Cosmos : {}",
-                    s.grid.iter().filter(|c| c.is_some()).count(),
-                    at(5)
+                chapter(
+                    "ACTE II · BIG CRUNCH, BIG BANG, GRAND ATTRACTEUR",
+                    format!("Grand Attracteur éveillé après {}", at(3)),
+                    vec![
+                        format!("1er Big Crunch : {} · 1er Big Bang : {}", at(1), at(2)),
+                        format!("{} Big Bang · {keys} Clés d'univers", s.big_bangs),
+                    ],
                 ),
-                muted,
-                false,
-            ),
-            line("", text, false),
-            (
-                format!(
-                    "Succès : {}/{} · temps de jeu : {}",
-                    s.achievements_unlocked,
-                    s.achievements_total,
-                    fmt::duration(s.play_time)
+                chapter(
+                    "ACTE III · LES ROUTES STELLAIRES",
+                    format!("Convergence après {}", at(4)),
+                    vec![format!(
+                        "{} systèmes explorés · {relics}/{} reliques",
+                        s.explored,
+                        s.relics.len()
+                    )],
                 ),
-                muted,
-                false,
-            ),
-            line("", text, false),
-            line("FONDERIE STELLAIRE", theme::CYAN, true),
-            line("Conçu et forgé par Ajustor", text, false),
-            line("", text, false),
-            line("Merci d'avoir forgé un cosmos entier !", gold, true),
-            line("", text, false),
-            line(
-                "La fonderie continue : production ×100. Les records t'attendent.",
-                muted,
-                false,
-            ),
-        ]
+                chapter(
+                    "ACTE IV · LES ARCHITECTES",
+                    format!("Cosmos éveillé après {}", at(5)),
+                    vec![format!("{structures} mégastructures bâties")],
+                ),
+            ],
+            thanks,
+            sparks: s.sparks_available,
+            built,
+        }
     }
 
     /// Générique de la fin de l'Acte III.
@@ -3372,7 +3402,8 @@ impl App {
                     || self.ui.challenges.is_some()
                     || self.vis.nova.is_some()
                     || self.vis.bang.is_some()
-                    || self.vis.ending.is_some();
+                    || self.vis.ending.is_some()
+                    || self.vis.finale.is_some();
                 if busy || self.screen != Screen::Game {
                     self.toasts.push(
                         now,
@@ -3512,12 +3543,13 @@ impl App {
                 self.ui.mega = None;
                 self.ui.starmap = None;
                 self.service.fill_snapshot(&mut self.snap);
-                let credits = self.credits_finale();
-                self.vis.ending = Some(EndingSequence::new(now + 1.0, credits).with_palette([
-                    crate::fx::Rgb(255, 120, 200),
-                    crate::fx::Rgb(110, 230, 255),
-                    crate::fx::Rgb(255, 205, 90),
-                ]));
+                let data = self.finale_data();
+                let finale = FinaleSequence::new(now + 1.0, data);
+                self.vis.finale = Some(if self.mobile.is_some() {
+                    finale.for_touch()
+                } else {
+                    finale
+                });
             }
             DomainEvent::StructureRemoved { .. } => {
                 self.log(Kind::Info, "◈ Structure démolie".to_string());
@@ -3837,6 +3869,9 @@ impl App {
                 if e.t(now) >= 0.0 {
                     e.render(buf, area, now);
                 }
+            }
+            if let Some(f) = self.vis.finale.as_ref() {
+                f.render(buf, area, now);
             }
         }
         if self.screen == Screen::Title {
