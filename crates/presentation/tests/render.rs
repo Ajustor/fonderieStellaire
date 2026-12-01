@@ -1599,15 +1599,17 @@ fn v0_16_cosmos_awakening_finale() {
     app.update(72.0 * 3600.0 + 1.0);
     assert!(app.snapshot().awakened);
     let mut text = String::new();
-    for _ in 0..(30 * 30) {
+    let mut seen_act = false;
+    for _ in 0..(34 * 30) {
         t += 1.0 / 30.0;
         app.set_time(t);
         app.update(1.0 / 30.0);
         text = render(&mut app, 100, 30);
+        seen_act |= text.contains("ACTE IV · LES ARCHITECTES");
     }
     println!("{text}");
-    assert!(text.contains("FIN DE L'ACTE IV"), "{text}");
-    assert!(text.contains("Conçu et forgé par Ajustor"));
+    assert!(seen_act, "le voyage raconte l'Acte IV");
+    assert!(text.contains("Conçu et forgé par Ajustor"), "{text}");
 }
 
 /// Relais dont la partie est plus jouée que celle de l'appareil.
@@ -2133,4 +2135,51 @@ fn genesis_from_the_cosmogony_restarts_the_game_bigger() {
     let snap = app.snapshot();
     assert!(snap.genesis_nodes[0].owned, "Automate inné acquis");
     assert!(snap.autobuy);
+}
+
+fn awakening_save() -> SaveData {
+    let mut save = advanced_save();
+    save.big_bangs = 3;
+    save.attractor = 7;
+    save.converged = true;
+    save.awakening_left = 1.0;
+    save.total_all = 1e150;
+    save
+}
+
+#[test]
+fn the_awakening_plays_the_finale_then_invites_to_the_genesis() {
+    let mut app = app_with(Some(awakening_save()));
+    let mut t = 100.0;
+    app.set_time(t);
+    app.enter_game_now();
+    let mut seen_grid = false;
+    let mut seen_title = false;
+    for i in 0..(9 * 30) {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        let (w, h) = if i % 3 == 0 { (80, 24) } else { (120, 36) };
+        let text = render(&mut app, w, h);
+        seen_grid |= text.contains('◆');
+        seen_title |= text.contains("▀▀▀") && !text.contains("Générateurs");
+    }
+    assert!(app.snapshot().awakened);
+    assert!(seen_grid && seen_title, "éveil puis titre");
+    // Passer : l'invitation à la Genèse.
+    app.on_intent(Intent::Escape);
+    t += 2.0;
+    app.set_time(t);
+    let text = render(&mut app, 120, 36);
+    assert!(text.contains("UNE NOUVELLE GENÈSE T'ATTEND"), "{text}");
+    assert!(text.contains("Découvrir la Genèse"), "{text}");
+    app.on_intent(Intent::Buy);
+    t += 1.0;
+    app.set_time(t);
+    let text = render(&mut app, 120, 36);
+    assert!(text.contains("COSMOGONIE"), "{text}");
+    assert!(
+        text.contains("▶ ✦ Nouvelle Genèse"),
+        "la Genèse est sélectionnée :\n{text}"
+    );
 }

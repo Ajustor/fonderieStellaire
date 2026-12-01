@@ -143,6 +143,8 @@ pub struct Visuals {
     pub bang: Option<crate::screens::bigbang::BangSequence>,
     /// Générique de fin de l'Acte II.
     pub ending: Option<crate::screens::ending::EndingSequence>,
+    /// Grande cinématique de fin (Éveil du Cosmos).
+    pub finale: Option<crate::screens::finale::FinaleSequence>,
     /// Reliques trouvées : la carte affichée et celles qui attendent leur tour.
     pub relic_card: Option<crate::widgets::relics::RelicCard>,
     pub relic_queue: std::collections::VecDeque<crate::widgets::relics::RelicCard>,
@@ -203,6 +205,7 @@ impl Visuals {
             nova: None,
             bang: None,
             ending: None,
+            finale: None,
             attractor_pop: None,
             map_pops: Vec::new(),
             help_seen: Vec::new(),

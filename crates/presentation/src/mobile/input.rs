@@ -19,6 +19,7 @@ impl App {
             || self.vis.nova.is_some()
             || self.vis.bang.is_some()
             || self.vis.ending.is_some()
+            || self.vis.finale.is_some()
             || self.ui.portal.is_some()
             || self.ui.wipe_at.is_some()
             || self.vis.key_ceremony.is_some()
@@ -115,6 +116,20 @@ impl App {
     pub fn touch_down(&mut self, col: u16, row: u16) {
         if self.mobile.is_none() || self.screen == Screen::Title {
             self.on_harvest_input(Phase::Press);
+            return;
+        }
+        if let Some(f) = self.vis.finale.as_ref() {
+            // Invitation : deux boutons ; avant, toucher passe.
+            let inside = |r: ratatui::layout::Rect| {
+                col >= r.x && col < r.right() && row >= r.y && row < r.bottom()
+            };
+            let intent = match f.buttons.get() {
+                Some((_, stay)) if inside(stay) => Intent::Escape,
+                Some((go, _)) if inside(go) => Intent::Buy,
+                Some(_) => return,
+                None => Intent::Buy,
+            };
+            self.on_intent(intent);
             return;
         }
         if self.in_sequence() && self.ui.portal.is_none() {
@@ -358,7 +373,7 @@ impl App {
     /// Retour Android : ferme la fiche ou la popup, sinon revient à Fonderie,
     /// sinon demande à quitter (`should_quit`).
     pub fn mobile_back(&mut self) {
-        if self.screen == Screen::Title || self.vis.ending.is_some() {
+        if self.screen == Screen::Title || self.vis.ending.is_some() || self.vis.finale.is_some() {
             self.on_intent(Intent::Escape);
             return;
         }

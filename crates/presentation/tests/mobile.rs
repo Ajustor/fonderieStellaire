@@ -1084,3 +1084,37 @@ fn genesis_has_its_own_page_under_the_cosmogony() {
     assert_eq!(snap.genesis, 1);
     assert!(snap.sparks > 0);
 }
+
+#[test]
+fn the_finale_ends_on_two_buttons_on_the_phone() {
+    let mut save = advanced_save();
+    save.big_bangs = 3;
+    save.attractor = 7;
+    save.converged = true;
+    save.awakening_left = 1.0;
+    let mut app = mobile_app(Some(save));
+    let mut t = app_time(&app);
+    for _ in 0..(8 * 30) {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        render(&mut app, 88, 80);
+    }
+    assert!(app.in_sequence(), "cinématique en cours");
+    // Toucher passe à l'invitation.
+    app.touch_down(10, 10);
+    app.touch_up(10, 10);
+    t += 2.0;
+    app.set_time(t);
+    let screen = render(&mut app, 88, 80);
+    assert!(screen.contains("Rester ici"), "{screen}");
+    // « Rester ici » : retour au jeu.
+    let (row, col) = screen
+        .lines()
+        .enumerate()
+        .find_map(|(y, l)| l.find("Rester ici").map(|x| (y, l[..x].chars().count())))
+        .unwrap();
+    app.touch_down(col as u16 + 2, row as u16);
+    app.touch_up(col as u16 + 2, row as u16);
+    assert!(!app.in_sequence(), "retour au jeu");
+}
