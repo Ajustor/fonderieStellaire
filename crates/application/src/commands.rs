@@ -15,6 +15,8 @@ pub enum Command {
     ToggleReducedEffects,
     /// Masque ou réaffiche les annonces d'achats et de déblocages.
     ToggleQuietToasts,
+    /// Rappels du téléphone pendant l'absence (Android).
+    ToggleReminders,
     /// Achète toutes les améliorations abordables.
     BuyAllUpgrades,
     /// Achat à l'Atelier stellaire.

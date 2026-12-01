@@ -8,6 +8,7 @@ pub mod error;
 pub mod game_service;
 pub mod leaderboard;
 pub mod ports;
+pub mod reminders;
 pub mod save_dto;
 pub mod simulator;
 pub mod snapshot;
@@ -22,6 +23,7 @@ pub use leaderboard::{
     Standings,
 };
 pub use ports::{Clock, LoadOutcome, RandomSource, RepositoryError, SaveRepository};
+pub use reminders::Reminder;
 pub use save_dto::{SaveData, SAVE_RESET_BELOW, SAVE_VERSION};
 pub use snapshot::{
     ActiveChallengeView, ChallengeView, ConstellationView, DailyView, FleetView, ForgeView,

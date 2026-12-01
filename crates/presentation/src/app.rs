@@ -2256,6 +2256,11 @@ impl App {
         self.vis.sky_banner = Some((label.to_string(), now, color));
     }
 
+    /// Rappels à programmer sur le téléphone à la fermeture.
+    pub fn reminders(&self) -> Vec<application::Reminder> {
+        self.service.reminders()
+    }
+
     /// Particules vivantes (tests des effets).
     #[doc(hidden)]
     pub fn particle_count(&self) -> usize {
@@ -2317,6 +2322,15 @@ impl App {
                 // Aperçu du volume choisi.
                 self.service.fill_snapshot(&mut self.snap);
                 self.play(crate::sound::Sfx::Buy);
+            }
+            GameEvent::RemindersChanged(off) => {
+                let msg = if off {
+                    "Le téléphone ne te préviendra plus"
+                } else {
+                    "Le téléphone te préviendra quand une attente se termine"
+                };
+                self.log(Kind::Info, msg);
+                self.toasts.push(now, theme::CYAN, "Rappels", msg);
             }
             GameEvent::QuietToastsChanged(quiet) => {
                 self.toasts.quiet = quiet && self.mobile.is_some();

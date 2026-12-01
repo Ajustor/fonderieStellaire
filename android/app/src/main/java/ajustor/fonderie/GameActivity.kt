@@ -1,7 +1,9 @@
 package ajustor.fonderie
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.net.Uri
@@ -83,6 +85,12 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
     private var flingRows = 0f
     private var flingAcc = 0f
 
+    /** Dernière vérification « demander la permission des rappels ». */
+    private var lastPermissionCheck = 0L
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     private val exportLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri == null) return@registerForActivityResult
@@ -118,6 +126,7 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
         apkUpdates.start()
         audio = GameAudio(this, game)
         prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        Reminders.ensureChannel(this)
         savedVibrations = prefs.getBoolean(PREF_VIBRATIONS, true)
         savedTips = prefs.getInt(PREF_TIPS, 0).toUInt()
         game.setVibrations(savedVibrations)
@@ -156,6 +165,7 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
             runCatching { game.resume() }.onFailure { Log.e(TAG, "reprise", it) }
         }
         firstResume = false
+        Reminders.cancel(this, prefs)
         running = true
         lastFrameNanos = 0L
         Choreographer.getInstance().postFrameCallback(this)
@@ -168,6 +178,8 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
         audio.stop()
         Choreographer.getInstance().removeFrameCallback(this)
         runCatching { game.pause() }.onFailure { Log.e(TAG, "sauvegarde", it) }
+        runCatching { Reminders.schedule(this, prefs, game.reminders()) }
+            .onFailure { Log.e(TAG, "rappels", it) }
         super.onPause()
     }
 
@@ -196,6 +208,7 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
         }
         vibrate(game.takeHaptic().toInt())
         persistSettings()
+        askReminderPermission()
         val visible = game.barVisible()
         if (visible != barVisible.value) barVisible.value = visible
         if (visible) {
@@ -232,6 +245,25 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
             @Suppress("DEPRECATION")
             v.vibrate(effect, TOUCH_AUDIO)
         }
+    }
+
+    /**
+     * Android 13+ : la permission des rappels est demandée une seule fois, la
+     * première fois qu'un rappel serait utile (une attente en cours).
+     */
+    private fun askReminderPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (prefs.getBoolean(PREF_REMINDERS_ASKED, false)) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPermissionCheck < PERMISSION_CHECK_MS) return
+        lastPermissionCheck = now
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean(PREF_REMINDERS_ASKED, true).apply()
+            return
+        }
+        if (game.reminders().none { it.title != "Réserves pleines" }) return
+        prefs.edit().putBoolean(PREF_REMINDERS_ASKED, true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun persistSettings() {
@@ -389,6 +421,8 @@ class GameActivity : ComponentActivity(), Choreographer.FrameCallback {
             .build()
         private const val PREF_VIBRATIONS = "vibrations"
         private const val PREF_TIPS = "tips_seen"
+        private const val PREF_REMINDERS_ASKED = "reminders_asked"
+        private const val PERMISSION_CHECK_MS = 10_000L
         private const val STATS_EVERY_MS = 5_000L
         /** Colonnes en portrait pour les écrans de jeu et pour les écrans denses. */
         private const val GAME_COLS = 44

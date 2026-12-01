@@ -509,6 +509,7 @@ impl App {
             Hit::CycleVolume => self.command(Command::CycleVolume),
             Hit::ToggleReducedEffects => self.command(Command::ToggleReducedEffects),
             Hit::ToggleQuietToasts => self.command(Command::ToggleQuietToasts),
+            Hit::ToggleReminders => self.command(Command::ToggleReminders),
             Hit::Request(r) => {
                 if let Some(m) = self.mobile_mut() {
                     m.requests.push(r);

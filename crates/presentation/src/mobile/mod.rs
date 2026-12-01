@@ -110,6 +110,7 @@ pub enum Hit {
     CloseAbsence,
     ToggleVibrations,
     ToggleQuietToasts,
+    ToggleReminders,
     ToggleSound,
     CycleVolume,
     /// Ferme la bulle d'aide en cours.

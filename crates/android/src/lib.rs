@@ -182,6 +182,14 @@ pub struct LeaderboardInfo {
     pub site: String,
 }
 
+/// Rappel à afficher `after_secs` secondes après la mise en arrière-plan.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct Reminder {
+    pub after_secs: u64,
+    pub title: String,
+    pub body: String,
+}
+
 /// État de la synchronisation, pour la fenêtre native.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct SyncInfo {
@@ -469,6 +477,20 @@ impl Game {
         g.last_frame = None;
         g.app.leaderboard_submit();
         g.app.save_now().map_err(GameError::from)
+    }
+
+    /// Rappels à programmer pendant l'absence (vide s'ils sont coupés).
+    pub fn reminders(&self) -> Vec<Reminder> {
+        self.lock()
+            .app
+            .reminders()
+            .into_iter()
+            .map(|r| Reminder {
+                after_secs: r.after_secs.round() as u64,
+                title: r.title,
+                body: r.body,
+            })
+            .collect()
     }
 
     /// Retour au premier plan : gains hors-ligne depuis la dernière sauvegarde.

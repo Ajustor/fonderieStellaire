@@ -38,6 +38,7 @@ pub struct SaveData {
     pub buy_mode: u8,
     /// Annonces d'achats et de déblocages masquées.
     pub quiet_toasts: bool,
+    pub reminders_off: bool,
     /// Sons coupés dans les options.
     pub sound_off: bool,
     /// Volume des sons en % (0 : par défaut).
@@ -164,6 +165,7 @@ impl SaveData {
             frame_rate: 0,
             buy_mode: 0,
             quiet_toasts: false,
+            reminders_off: false,
             sound_off: false,
             volume: 0,
             perks: catalog
