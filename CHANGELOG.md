@@ -1,5 +1,29 @@
 # Journal des versions
 
+## v0.28.0 — Nouvelle Genèse
+
+### Nouveautés
+- **Nouvelle Genèse** : après l'Éveil du Cosmos, toute la partie recommence
+  (Actes I à IV) contre des **Étincelles** (30, +1 par Clé, +1 par 2
+  mégastructures, +1 par 10 chiffres de poussière). Chaque Genèse multiplie la
+  production par 10, les fragments par 2 et raccourcit les attentes de 10 %,
+  pour toujours. Succès, statistiques et Défi du jour sont gardés.
+  Sur ordinateur, juste sous le Big Bang dans la Cosmogonie ; sur mobile, sa
+  propre page sous la Cosmogonie.
+- **Arbre de la Genèse** (13 nœuds) : achat et Supernova automatiques dès le
+  départ, Grand Attracteur qui s'enchaîne seul (même jeu fermé), carte,
+  reliques et Clés faciles de la partie précédente retrouvées, matière
+  exotique ×3, attentes −25 %, hors-ligne renforcé, 3 particules au départ,
+  5 recherches déjà faites, puis production ×100 (Genèse II) et fragments ×5
+  (Genèse III).
+- **5 nouveaux succès** (88 au total) : 1, 3, 5 et 10 Genèses, Genèse éclair.
+- **Classement** : le nombre de Genèses passe avant tout le reste.
+
+### Équilibrage
+- À 2 h de jeu par jour : première partie en 32 jours, la 2e en 12 jours, les
+  suivantes en 8 à 9 jours. En jeu continu : 9 jours, puis 7, puis 3 à 4.
+- La Convergence attend la fin de l'Acte II.
+
 ## v0.27.0 — Le jeu continue sans toi
 
 ### Nouveautés
