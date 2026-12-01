@@ -219,6 +219,7 @@ pub enum Page {
     Challenges,
     Lab,
     Cosmogony,
+    Genesis,
     StarMap,
     Relics,
     Mega,

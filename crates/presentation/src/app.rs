@@ -1838,7 +1838,7 @@ impl App {
 
     /// Index de « Nouvelle Genèse » dans la Cosmogonie.
     pub(crate) fn genesis_cosmos_index(&self) -> usize {
-        1 + self.snap.forges.len() + self.service.catalog().attractor.len()
+        cosmos::GENESIS_INDEX
     }
 
     fn cosmos_count(&self) -> usize {

@@ -2089,11 +2089,8 @@ fn genesis_from_the_cosmogony_restarts_the_game_bigger() {
     app.update(0.033);
     let _ = render(&mut app, 160, 45);
     app.on_intent(Intent::Cosmos);
-    // Jusqu'à « Nouvelle Genèse » (après le Big Bang, les forges et l'Attracteur).
-    let index = 1 + app.snapshot().forges.len() + 7;
-    for _ in 0..index {
-        app.on_intent(Intent::Down);
-    }
+    // « Nouvelle Genèse » est juste sous le Big Bang.
+    app.on_intent(Intent::Down);
     t += 1.0;
     app.set_time(t);
     let text = render(&mut app, 160, 45);
@@ -2126,7 +2123,8 @@ fn genesis_from_the_cosmogony_restarts_the_game_bigger() {
 
     // L'Arbre s'achète tout de suite dans la Cosmogonie.
     app.on_intent(Intent::Cosmos);
-    let index = 1 + app.snapshot().forges.len() + 7 + 1;
+    // L'Arbre est en bas : après la Genèse, les forges et l'Attracteur.
+    let index = 2 + app.snapshot().forges.len() + 7;
     for _ in 0..index {
         app.on_intent(Intent::Down);
     }

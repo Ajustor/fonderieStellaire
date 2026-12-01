@@ -48,25 +48,33 @@ pub fn item_count(ctx: &Ctx) -> usize {
     1 + ctx.snap.forges.len() + ctx.catalog.attractor.len() + genesis
 }
 
+/// Ordre : Big Bang, Nouvelle Genèse (juste dessous), forges, étapes du
+/// Grand Attracteur, puis l'Arbre de la Genèse.
 pub fn item_at(ctx: &Ctx, index: usize) -> Option<CosmosItem> {
+    let g = usize::from(genesis_visible(ctx));
     let forges = ctx.snap.forges.len();
     let stages = ctx.catalog.attractor.len();
-    let genesis_at = 1 + forges + stages;
+    let forge_at = 1 + g;
+    let stage_at = forge_at + forges;
+    let node_at = stage_at + stages;
     match index {
         0 => Some(CosmosItem::BigBang),
-        i if i <= forges => Some(CosmosItem::Forge(i - 1)),
-        i if i < genesis_at => Some(CosmosItem::Stage(i - 1 - forges)),
-        i if i == genesis_at && genesis_visible(ctx) => Some(CosmosItem::Genesis),
-        i if genesis_visible(ctx) && i - genesis_at - 1 < ctx.catalog.genesis.len() => {
-            Some(CosmosItem::Node(i - genesis_at - 1))
+        1 if g == 1 => Some(CosmosItem::Genesis),
+        i if i < stage_at => Some(CosmosItem::Forge(i - forge_at)),
+        i if i < node_at => Some(CosmosItem::Stage(i - stage_at)),
+        i if g == 1 && i - node_at < ctx.catalog.genesis.len() => {
+            Some(CosmosItem::Node(i - node_at))
         }
         _ => None,
     }
 }
 
 /// Index de la ligne « Nouvelle Genèse ».
-pub fn genesis_index(ctx: &Ctx) -> usize {
-    1 + ctx.snap.forges.len() + ctx.catalog.attractor.len()
+pub const GENESIS_INDEX: usize = 1;
+
+/// Index du premier nœud de l'Arbre de la Genèse.
+pub fn first_node_index(ctx: &Ctx) -> usize {
+    2 + ctx.snap.forges.len() + ctx.catalog.attractor.len()
 }
 
 enum Row {
@@ -474,28 +482,31 @@ pub fn render(
         .max()
         .unwrap_or(0) as u16;
 
+    let g = usize::from(genesis_visible(ctx));
     let mut rows = vec![Row::Header("BIG BANG"), Row::Item(0)];
-    rows.push(Row::Header(
-        "FORGE PRIMORDIALE · des générateurs pour toujours",
-    ));
-    rows.extend((0..snap.forges.len()).map(|i| Row::Item(1 + i)));
-    rows.push(Row::Header(
-        "GRAND ATTRACTEUR · une étape à la fois, en temps réel",
-    ));
-    rows.extend((0..ctx.catalog.attractor.len()).map(|i| Row::Item(1 + snap.forges.len() + i)));
-    if genesis_visible(ctx) {
-        let g = genesis_index(ctx);
+    if g == 1 {
         rows.push(Row::Header(
             "NOUVELLE GENÈSE · toute la partie recommence, en plus grand",
         ));
-        rows.push(Row::Item(g));
+        rows.push(Row::Item(GENESIS_INDEX));
+    }
+    rows.push(Row::Header(
+        "FORGE PRIMORDIALE · des générateurs pour toujours",
+    ));
+    rows.extend((0..snap.forges.len()).map(|i| Row::Item(1 + g + i)));
+    rows.push(Row::Header(
+        "GRAND ATTRACTEUR · une étape à la fois, en temps réel",
+    ));
+    rows.extend((0..ctx.catalog.attractor.len()).map(|i| Row::Item(1 + g + snap.forges.len() + i)));
+    if g == 1 {
+        let first = first_node_index(ctx);
         let mut branch = None;
         for (i, n) in ctx.catalog.genesis.iter().enumerate() {
             if branch != Some(n.branch) {
                 branch = Some(n.branch);
                 rows.push(Row::Header(n.branch.label()));
             }
-            rows.push(Row::Item(g + 1 + i));
+            rows.push(Row::Item(first + i));
         }
     }
 

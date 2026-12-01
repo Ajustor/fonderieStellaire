@@ -280,6 +280,7 @@ fn every_cosmos_page_renders() {
             Page::Challenges,
             Page::Lab,
             Page::Cosmogony,
+            Page::Genesis,
             Page::StarMap,
             Page::Relics,
             Page::Mega,
@@ -1046,7 +1047,7 @@ fn big_bang_lets_you_pick_a_universe() {
 }
 
 #[test]
-fn genesis_is_confirmed_by_sliding_on_the_cosmogony_page() {
+fn genesis_has_its_own_page_under_the_cosmogony() {
     let mut save = advanced_save();
     save.big_bangs = 3;
     save.attractor = 7;
@@ -1054,18 +1055,17 @@ fn genesis_is_confirmed_by_sliding_on_the_cosmogony_page() {
     save.awakened = true;
     save.total_all = 1e150;
     let mut app = mobile_app(Some(save));
-    app.mobile_open(Page::Cosmogony);
-    settle(&mut app, 44, 43);
-    let mut ask = None;
-    for _ in 0..40 {
-        ask = find(&app, |h| *h == Hit::Ask(Confirm::Genesis));
-        if ask.is_some() {
-            break;
-        }
-        app.scroll_by(5);
-        settle(&mut app, 44, 43);
-    }
-    tap(&mut app, ask.expect("bouton Genèse"));
+    // Dans l'onglet Cosmos, la ligne « Nouvelle Genèse » ouvre sa page.
+    app.mobile_select_tab(Tab::Cosmos);
+    let screen = settle(&mut app, 44, 43);
+    assert!(screen.contains("Nouvelle Genèse"), "{screen}");
+    let open = find(&app, |h| *h == Hit::OpenPage(Page::Genesis)).expect("ligne Genèse");
+    tap(&mut app, open);
+    let screen = settle(&mut app, 44, 43);
+    assert!(screen.contains("Automate inné"), "{screen}");
+    assert!(!screen.contains("FORGE PRIMORDIALE"), "{screen}");
+    let ask = find(&app, |h| *h == Hit::Ask(Confirm::Genesis)).expect("bouton Genèse");
+    tap(&mut app, ask);
     let screen = settle(&mut app, 44, 43);
     assert!(screen.contains("NOUVELLE GENÈSE"), "{screen}");
     let slider = find(&app, |h| *h == Hit::Slider).expect("curseur");

@@ -254,7 +254,8 @@ Majuscules et minuscules sont acceptées.
   jeu, aux conséquences parfois risquées.
 - **Convergence** : carte complète et 16 reliques réunies, 24 h de temps réel
   pour terminer l'Acte III.
-- **Nouvelle Genèse** (après l'Éveil du Cosmos, dans la Cosmogonie `G`) :
+- **Nouvelle Genèse** (après l'Éveil du Cosmos, sous le Big Bang dans la
+  Cosmogonie `G` ; sur mobile, sa propre page sous la Cosmogonie) :
   toute la partie recommence, Actes I à IV, contre des **Étincelles** (30, +1
   par Clé, +1 par 2 mégastructures, +1 par 10 chiffres de poussière). Chaque
   Genèse multiplie la production par 10 et les fragments par 2 et raccourcit
