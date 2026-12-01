@@ -1,5 +1,16 @@
 # Journal des versions
 
+## v0.29.0 — Le Cosmos s'éveille
+
+### Nouveautés
+- **Cinématique de fin** à l'Éveil du Cosmos (environ 45 s) : la grille des
+  mégastructures s'allume et bat comme un cœur, « LE COSMOS S'ÉVEILLE » en
+  grandes lettres, puis le voyage acte par acte avec tes chiffres, le
+  générique et un remerciement personnel.
+- **Invitation à la Genèse** à la fin de la cinématique : « Découvrir la
+  Genèse » ouvre la Cosmogonie sur la Genèse (sa page sur mobile), « Rester
+  ici » revient au jeu. La cinématique se passe dès 5 s.
+
 ## v0.28.0 — Nouvelle Genèse
 
 ### Nouveautés
