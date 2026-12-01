@@ -2215,10 +2215,38 @@ impl App {
             DomainEvent::AchievementUnlocked { .. } => Sfx::Achievement,
             DomainEvent::CometCaught { .. } => Sfx::Comet,
             // Avec l'animation, son grand son est parti à son début.
-            DomainEvent::Supernova { .. } if self.vis.nova.is_none() => Sfx::Milestone,
+            DomainEvent::Supernova { .. } | DomainEvent::BigCrunch { .. }
+                if self.vis.nova.is_none() =>
+            {
+                Sfx::Milestone
+            }
+            DomainEvent::BigBang { .. } if self.vis.bang.is_none() => Sfx::Milestone,
             DomainEvent::ChallengeCompleted { .. } => Sfx::Challenge,
             _ => return None,
         })
+    }
+
+    /// Prestige automatique (sans séquence plein écran) : éclair, gerbe et
+    /// nom de l'événement dans le ciel, pour que le joueur le voie passer.
+    fn sky_prestige(&mut self, label: &str, color: Rgb) {
+        let sky = inner(self.ui.layout.sky);
+        if sky.is_empty() {
+            return;
+        }
+        let now = self.now;
+        let x = sky.x as f64 + sky.width as f64 / 2.0;
+        let y = sky.y as f64 + sky.height as f64 / 2.0;
+        self.vis.sky_flash = now;
+        self.vis.sky_flash_color = color;
+        self.vis
+            .explode(x, y, 60, 30.0, &[color, theme::WHITE, theme::GOLD]);
+        self.vis.sky_banner = Some((label.to_string(), now, color));
+    }
+
+    /// Particules vivantes (tests des effets).
+    #[doc(hidden)]
+    pub fn particle_count(&self) -> usize {
+        self.vis.particles.alive_count()
     }
 
     pub(crate) fn start_supernova(&mut self) {
@@ -2801,6 +2829,9 @@ impl App {
                 self.ui.upg_scroll = 0;
                 self.vis.bar_fill = [0.0; GEN_SLOTS];
                 self.vis.roll_counter(now);
+                if self.vis.nova.is_none() {
+                    self.sky_prestige("✹ Supernova automatique", theme::PINK);
+                }
                 self.log(
                     Kind::Supernova,
                     format!(
@@ -2888,6 +2919,9 @@ impl App {
                 self.ui.upg_scroll = 0;
                 self.vis.bar_fill = [0.0; GEN_SLOTS];
                 self.vis.roll_counter(now);
+                if self.vis.nova.is_none() {
+                    self.sky_prestige("✶ Big Crunch automatique", theme::PINK.glow(0.3));
+                }
             }
             DomainEvent::LabResearchStarted { node } => {
                 let name = self.lab_name(node);
@@ -2972,6 +3006,9 @@ impl App {
                 particles_gained,
                 total_particles,
             } => {
+                if self.vis.bang.is_none() {
+                    self.sky_prestige(&format!("{PARTICLE} Big Bang automatique"), theme::GOLD);
+                }
                 self.log(
                     Kind::Supernova,
                     format!(

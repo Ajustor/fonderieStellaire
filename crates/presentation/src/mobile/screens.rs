@@ -123,10 +123,12 @@ pub fn render(
         content.y += BUTTON_H;
         content.height = content.height.saturating_sub(BUTTON_H);
     }
-    // Les effets (étincelles d'achat, toasts) partent des zones de l'écran affiché.
+    // Les étincelles d'achat partent des zones de l'écran affiché.
     ui.layout.generators = content;
     ui.layout.upgrades = content;
-    ui.layout.sky = content;
+    // Le ciel n'existe que sur la Fonderie : ailleurs, pas de gerbes de
+    // paliers ni de succès par-dessus les boutons.
+    ui.layout.sky = Rect::default();
     ui.gen_rows = [None; theme::GEN_SLOTS];
     ui.upg_rows.clear();
 
@@ -176,6 +178,9 @@ pub fn render(
         effects::fade(buf, content, 1.0 - ease_out_cubic(fade));
     }
     vis.particles.draw(buf, area);
+    if !ui.layout.sky.is_empty() {
+        crate::widgets::sky::draw_banner(buf, ui.layout.sky, vis, ctx.now);
+    }
     view.toasts.render(buf, area, content.y, ctx.now);
     if let Some(d) = m.detail {
         render_detail(buf, area, ctx, d, m);

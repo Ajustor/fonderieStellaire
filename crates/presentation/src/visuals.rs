@@ -127,6 +127,9 @@ pub struct Visuals {
     pub bursts: Vec<PendingBurst>,
     pub sky_flash: f64,
     pub sky_flash_color: Rgb,
+    /// Annonce d'un prestige automatique au centre du ciel : (texte, début,
+    /// couleur).
+    pub sky_banner: Option<(String, f64, Rgb)>,
     pub cascade_start: f64,
     pub mode_flash: f64,
     /// Univers « Nuée » : étoiles filantes bien plus fréquentes.
@@ -191,6 +194,7 @@ impl Visuals {
             bursts: Vec::with_capacity(8),
             sky_flash: NEVER,
             sky_flash_color: theme::WHITE,
+            sky_banner: None,
             cascade_start: NEVER,
             mode_flash: NEVER,
             shooting_fast: false,

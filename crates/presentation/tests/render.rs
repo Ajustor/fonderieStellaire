@@ -2023,3 +2023,26 @@ fn d_still_demolishes_in_the_megastructures() {
         "[D] démolit, il n'ouvre pas les Défis"
     );
 }
+
+#[test]
+fn an_automatic_big_crunch_shows_in_the_sky() {
+    let mut save = advanced_save();
+    save.supernovas = 15;
+    save.crunches = 1;
+    save.lab = vec!["lab_autocrunch".into()];
+    let mut app = app_with(Some(save));
+    let mut t = 100.0;
+    app.set_time(t);
+    app.enter_game_now();
+    app.update(0.033);
+    let _ = render(&mut app, 100, 30);
+    let mut seen = false;
+    for _ in 0..45 {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        seen |= render(&mut app, 100, 30).contains("Big Crunch automatique");
+    }
+    assert_eq!(app.snapshot().crunches, 2, "Big Crunch automatique");
+    assert!(seen, "le ciel annonce le Big Crunch automatique");
+}

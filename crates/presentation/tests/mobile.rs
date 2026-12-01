@@ -940,3 +940,27 @@ fn purchase_and_unlock_notifications_can_be_hidden() {
     app.update(0.033);
     assert!(app.snapshot().quiet_toasts);
 }
+
+#[test]
+fn milestone_fireworks_stay_off_the_factories_page() {
+    let mut save = advanced_save();
+    save.owned[0] = 49;
+    let mut app = mobile_app(Some(save));
+    app.mobile_select_tab(Tab::Factories);
+    settle(&mut app, 44, 43);
+    let buy = find(
+        &app,
+        |h| matches!(h, Hit::BuyGenerator(g) if g.index() == 0),
+    )
+    .expect("bouton");
+    tap(&mut app, buy);
+    let mut t = app_time(&app);
+    for _ in 0..30 {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        render(&mut app, 44, 43);
+    }
+    assert!(app.snapshot().owned[0] >= 50, "palier atteint");
+    assert_eq!(app.particle_count(), 0, "pas de gerbe hors de la Fonderie");
+}

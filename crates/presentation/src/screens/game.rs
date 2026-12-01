@@ -119,6 +119,7 @@ pub fn render(
 
     if !tab {
         vis.particles.draw(buf, area);
+        sky::draw_banner(buf, layout.sky, vis, ctx.now);
         animate_borders(buf, &layout, ctx, ui);
         cascade(buf, &layout, ctx.now, vis.cascade_start);
     }
