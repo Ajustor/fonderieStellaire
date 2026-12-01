@@ -113,6 +113,9 @@ pub struct GameState {
     pub universe_keys: Vec<bool>,
     /// Big Crunch faits dans l'univers en cours depuis qu'on y est entré.
     pub universe_crunches: u32,
+    /// Secondes avant la prochaine Supernova possible (univers qui les
+    /// espacent ; non sauvegardé).
+    pub nova_cooldown_left: f64,
     /// `play_time` du début du cycle (pour l'entropie).
     pub run_started: f64,
     /// Big Bang déclenchés et particules primordiales (gagnées / dépensées :
@@ -223,6 +226,7 @@ impl GameState {
             universe: UniverseId::ORIGIN,
             universe_keys: Vec::new(),
             universe_crunches: 0,
+            nova_cooldown_left: 0.0,
             run_started: 0.0,
             big_bangs: 0,
             particles: 0,
@@ -609,7 +613,7 @@ impl GameState {
             .product();
         perks
             * self.crunch_fragments()
-            * self.particle_fragments()
+            * self.particle_fragments(catalog)
             * self.map_bonus(SystemKind::Cluster, 0.10)
             * self.boost_factor(BoostKind::Fragments)
             * self.grid_effects().fragments
@@ -1088,6 +1092,7 @@ impl GameState {
             self.catch_comet(catalog, roll, 1.0 - roll, events);
         }
 
+        self.nova_cooldown_left = (self.nova_cooldown_left - dt).max(0.0);
         let automation = !self.rules(catalog).no_automation;
         if self.autobuy && automation {
             self.autobuy_timer += dt;
@@ -1189,6 +1194,13 @@ impl GameState {
             events.push(DomainEvent::SupernovaUnavailable);
             return;
         }
+        if self.nova_cooldown_left > 0.0 {
+            events.push(DomainEvent::SupernovaCoolingDown {
+                remaining: self.nova_cooldown_left,
+            });
+            return;
+        }
+        self.nova_cooldown_left = self.rules(catalog).nova_cooldown;
         self.fragments += gained;
         self.fragments_this_run = 0.0;
         self.supernovas += 1;
@@ -1464,12 +1476,18 @@ impl GameState {
     // ------------------------------------------------------------------
 
     /// Multiplicateur de production des particules : ×10 par particule.
-    pub fn particle_production(&self) -> f64 {
+    pub fn particle_production(&self, catalog: &Catalog) -> f64 {
+        if self.rules(catalog).no_particles {
+            return 1.0;
+        }
         crate::cosmos::particle_production_for(self.particles)
     }
 
     /// Multiplicateur de fragments des particules : +25 % par particule.
-    pub fn particle_fragments(&self) -> f64 {
+    pub fn particle_fragments(&self, catalog: &Catalog) -> f64 {
+        if self.rules(catalog).no_particles {
+            return 1.0;
+        }
         1.0 + PARTICLE_FRAGMENTS * self.particles as f64
     }
 
@@ -1542,6 +1560,7 @@ impl GameState {
             UniverseId::ORIGIN
         };
         self.universe_crunches = 0;
+        self.nova_cooldown_left = 0.0;
         self.reset_run(catalog);
         self.mark_milestone(2);
         events.push(DomainEvent::BigBang {
@@ -2670,7 +2689,10 @@ impl GameState {
                 }
             }
         }
-        if self.lab_active(catalog, LabEffect::AutoSupernova) && self.challenge.is_none() {
+        if self.lab_active(catalog, LabEffect::AutoSupernova)
+            && self.challenge.is_none()
+            && self.nova_cooldown_left <= 0.0
+        {
             let gain = self.fragments_available_with(catalog);
             if gain >= 5.0f64.max(self.fragments) {
                 self.supernova(catalog, events);
@@ -3646,7 +3668,7 @@ mod tests {
         s.lab[lab(&c, "lab_autobang").index()] = true;
         let gravity = universe(&c, "gravity");
         let goal = c.universe(gravity).unwrap().key_goal;
-        assert_eq!((goal.crunches, goal.supernovas), (3, 15));
+        assert_eq!((goal.crunches, goal.supernovas), (5, 15));
         s.big_bangs = 1;
         s.universe = gravity;
         s.crunches = 5;
@@ -3655,7 +3677,7 @@ mod tests {
         assert_eq!(s.crunches, 6, "il manque des Big Crunch : on continue");
         assert_eq!(s.universe_crunches, 1);
         assert_eq!(s.universe, gravity, "le Big Crunch garde l'univers");
-        s.universe_crunches = 3;
+        s.universe_crunches = 5;
         s.supernovas = 10;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.crunches, 6, "il ne manque que des Supernovas : on attend");
@@ -3882,6 +3904,37 @@ mod tests {
     }
 
     #[test]
+    fn hard_universes_bite_whatever_the_power() {
+        let (c, mut s, mut ev) = setup();
+        s.particles = 6;
+        s.crunches = 4;
+        s.total_run = 1e14;
+        // Vide et Abîme : particules sans effet.
+        s.universe = universe(&c, "void");
+        assert_eq!(s.particle_production(&c), 1.0);
+        assert_eq!(s.particle_fragments(&c), 1.0);
+        // Givre : matière noire sans effet.
+        s.universe = universe(&c, "frost");
+        assert_eq!(s.crunch_production(&c), 1.0);
+        // Entropie : une Supernova par minute au plus.
+        s.universe = universe(&c, "entropy");
+        s.supernova(&c, &mut ev);
+        assert_eq!(s.supernovas, 1);
+        s.total_run = 1e14;
+        ev.clear();
+        s.supernova(&c, &mut ev);
+        assert_eq!(s.supernovas, 1, "trop tôt");
+        assert!(matches!(
+            ev.last(),
+            Some(DomainEvent::SupernovaCoolingDown { .. })
+        ));
+        s.tick(&c, 61.0, 0.5, &mut ev);
+        s.total_run = 1e14;
+        s.supernova(&c, &mut ev);
+        assert_eq!(s.supernovas, 2, "une minute plus tard");
+    }
+
+    #[test]
     fn new_key_rewards_apply() {
         let (c, mut s, mut ev) = setup();
         s.owned[1] = 10;
@@ -3953,8 +4006,8 @@ mod tests {
         let desert = universe(&c, "desert");
         s.crunches = 10;
         s.big_bang(&c, desert, &mut ev);
-        // 3 Big Crunch dans le Désert → Clé des sables.
-        for _ in 0..2 {
+        // 6 Big Crunch dans le Désert → Clé des sables.
+        for _ in 0..5 {
             s.supernovas = 10;
             s.big_crunch(&c, &mut ev);
         }
@@ -3982,7 +4035,7 @@ mod tests {
         let gravity = universe(&c, "gravity");
         s.crunches = 10;
         s.big_bang(&c, gravity, &mut ev);
-        s.universe_crunches = 3;
+        s.universe_crunches = 5;
         s.supernovas = 14;
         s.total_run = 1e14;
         ev.clear();
@@ -4210,8 +4263,8 @@ mod tests {
         assert!(s.lab[0], "le Laboratoire est gardé");
         assert!(s.universe_keys[1], "les Clés sont gardées");
         assert!(s.lab_unlocked() && s.universes_unlocked());
-        assert_eq!(s.particle_production(), 1000.0);
-        assert_eq!(s.particle_fragments(), 1.75);
+        assert_eq!(s.particle_production(&c), 1000.0);
+        assert_eq!(s.particle_fragments(&c), 1.75);
         assert!(economy::permanent_multiplier(&c, &s) < prod_before);
         assert!(s.has_achievement(c.achievement_by_key("bang1").unwrap()));
     }
@@ -4229,7 +4282,7 @@ mod tests {
         assert!(s.is_forged(neutron));
         assert!(s.is_visible(&c, neutron));
         assert_eq!(s.particles_spendable(), 2);
-        assert_eq!(s.particle_production(), 1000.0, "le bonus reste entier");
+        assert_eq!(s.particle_production(&c), 1000.0, "le bonus reste entier");
         s.forge(&c, reality, &mut ev);
         assert_eq!(s.particles_spendable(), 0);
         s.forge(&c, gen(&c, 14), &mut ev);

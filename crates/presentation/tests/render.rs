@@ -796,7 +796,7 @@ fn v0_8_portals_universes_and_key_ceremony() {
     println!("{text}");
     assert!(text.contains("BIG BANG : CHOISIS TON UNIVERS"), "{text}");
     assert!(text.contains("Gravité forte"));
-    assert!(text.contains("Moyen · Clé : 3 Big"), "{text}");
+    assert!(text.contains("Moyen · Clé : 5 Big"), "{text}");
     assert!(
         text.contains('▓') || text.contains('▒'),
         "les vortex sont dessinés"

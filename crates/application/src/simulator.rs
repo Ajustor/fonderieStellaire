@@ -114,6 +114,8 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
                 let away = (24.0 - h).max(0.0) * 3600.0;
                 s.apply_offline(catalog, away, &mut ev);
                 t += away;
+                // « Bloqué » se mesure en temps de jeu, pas pendant la nuit.
+                last_nova += away;
             }
         }
 
@@ -152,7 +154,7 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
 
         // Supernova dès qu'elle double les fragments.
         let gain = s.fragments_available_with(catalog);
-        if s.challenge.is_none() && gain >= 5.0f64.max(s.fragments) {
+        if s.challenge.is_none() && s.nova_cooldown_left <= 0.0 && gain >= 5.0f64.max(s.fragments) {
             s.supernova(catalog, &mut ev);
             last_nova = t;
         }

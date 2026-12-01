@@ -2257,7 +2257,25 @@ impl App {
         self.vis.particles.alive_count()
     }
 
+    /// Univers qui espace les Supernovas : combien de temps attendre.
+    fn toast_nova_cooldown(&mut self, remaining: f64) {
+        self.toasts.push(
+            self.now,
+            theme::GREY,
+            "Supernova en charge",
+            format!(
+                "Cet univers les espace : encore {}",
+                fmt::duration(remaining.ceil())
+            ),
+        );
+    }
+
     pub(crate) fn start_supernova(&mut self) {
+        if self.snap.nova_cooldown > 0.0 {
+            let remaining = self.snap.nova_cooldown;
+            self.toast_nova_cooldown(remaining);
+            return;
+        }
         self.play(crate::sound::Sfx::Supernova);
         let gained = self.snap.fragments_available;
         let old_bonus = self.snap.fragment_bonus;
@@ -3534,6 +3552,9 @@ impl App {
                         .push(now, theme::CYAN, "Maintenir [Espace] ?", body.clone());
                     self.log(Kind::Info, format!("Maintenir Espace : {body}"));
                 }
+            }
+            DomainEvent::SupernovaCoolingDown { remaining } => {
+                self.toast_nova_cooldown(remaining);
             }
             DomainEvent::SupernovaUnavailable => {
                 self.log(

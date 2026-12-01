@@ -208,6 +208,8 @@ pub struct GameSnapshot {
     pub total_all: f64,
     pub fragments: f64,
     pub fragments_available: f64,
+    /// Secondes avant la prochaine Supernova possible (0 = maintenant).
+    pub nova_cooldown: f64,
     /// Bonus de production des fragments (0.6 = +60 %).
     pub fragment_bonus: f64,
     pub supernovas: u32,

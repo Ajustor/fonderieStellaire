@@ -998,7 +998,7 @@ fn universes() -> Vec<UniverseDef> {
                 production: 4.0,
                 ..n
             },
-            goal(3, 15),
+            goal(5, 15),
             "Clé de gravité",
             Some(KeyReward::GeneratorDiscount(0.75)),
             "Générateurs 25 % moins chers partout",
@@ -1014,7 +1014,7 @@ fn universes() -> Vec<UniverseDef> {
                 no_upgrades: true,
                 ..n
             },
-            goal(3, 0),
+            goal(6, 0),
             "Clé des sables",
             Some(KeyReward::Production(2.0)),
             "Production ×2 partout",
@@ -1030,7 +1030,7 @@ fn universes() -> Vec<UniverseDef> {
                 fragments: 2.0,
                 ..n
             },
-            goal(3, 0),
+            goal(6, 0),
             "Clé de l'Atelier",
             Some(KeyReward::PerkDiscount(0.75)),
             "Atelier 25 % moins cher partout",
@@ -1045,7 +1045,7 @@ fn universes() -> Vec<UniverseDef> {
                 dark_matter: 0.5,
                 ..n
             },
-            goal(4, 0),
+            goal(8, 0),
             "Clé de la brume",
             Some(KeyReward::DarkMatter(1.1)),
             "Matière noire ×2,2 par Big Crunch au lieu de ×2",
@@ -1061,7 +1061,7 @@ fn universes() -> Vec<UniverseDef> {
                 fragments: 0.5,
                 ..n
             },
-            goal(4, 12),
+            goal(8, 12),
             "Clé de l'écho",
             Some(KeyReward::CrunchSupernovas(9)),
             "Big Crunch dès 9 Supernovas partout",
@@ -1069,15 +1069,16 @@ fn universes() -> Vec<UniverseDef> {
         (
             "entropy",
             "Entropie",
-            "Production −1 %/min dans chaque cycle · fragments ×3",
+            "Production −1 %/min dans chaque cycle · une Supernova par minute au plus · fragments ×3",
             '◈',
             Tier::Hard,
             UniverseRules {
                 fragments: 3.0,
                 entropy_per_min: 0.01,
+                nova_cooldown: 60.0,
                 ..n
             },
-            goal(5, 20),
+            goal(12, 20),
             "Clé de l'entropie",
             Some(KeyReward::Fragments(2.0)),
             "Fragments ×2 partout",
@@ -1085,14 +1086,15 @@ fn universes() -> Vec<UniverseDef> {
         (
             "void",
             "Vide",
-            "Seuls les 5 premiers générateurs existent",
+            "Seuls les 5 premiers générateurs existent · particules primordiales sans effet",
             '□',
             Tier::Hard,
             UniverseRules {
                 max_generators: Some(5),
+                no_particles: true,
                 ..n
             },
-            goal(5, 0),
+            goal(15, 0),
             "Clé du vide",
             Some(KeyReward::Production(3.0)),
             "Production ×3 partout",
@@ -1100,14 +1102,15 @@ fn universes() -> Vec<UniverseDef> {
         (
             "silence",
             "Silence",
-            "Aucun automatisme : ni achat automatique ni Laboratoire",
+            "Aucun automatisme (ni achat automatique ni Laboratoire) · une Supernova par minute au plus",
             '·',
             Tier::Hard,
             UniverseRules {
                 no_automation: true,
+                nova_cooldown: 60.0,
                 ..n
             },
-            goal(5, 20),
+            goal(15, 20),
             "Clé du silence",
             Some(KeyReward::DarkMatter(1.5)),
             "Matière noire ×2,5 par Big Crunch au lieu de ×2",
@@ -1115,15 +1118,16 @@ fn universes() -> Vec<UniverseDef> {
         (
             "frost",
             "Givre",
-            "Production ×0,25 · aucun gain hors-ligne",
+            "Production ×0,25 · aucun gain hors-ligne · matière noire sans effet",
             '❄',
             Tier::Hard,
             UniverseRules {
                 production: 0.25,
                 offline: 0.0,
+                dark_matter: 0.0,
                 ..n
             },
-            goal(6, 0),
+            goal(20, 0),
             "Clé du givre",
             Some(KeyReward::Particles(1)),
             "+1 particule primordiale à chaque Big Bang",
@@ -1131,16 +1135,16 @@ fn universes() -> Vec<UniverseDef> {
         (
             "abyss",
             "Abîme",
-            "Générateurs ×10 plus chers · production ×0,5 · aucune amélioration",
+            "Générateurs ×10 plus chers · aucune amélioration · une Supernova toutes les 90 s au plus",
             '▼',
             Tier::Hard,
             UniverseRules {
                 cost: 10.0,
-                production: 0.5,
                 no_upgrades: true,
+                nova_cooldown: 90.0,
                 ..n
             },
-            goal(8, 25),
+            goal(25, 15),
             "Clé de l'abîme",
             Some(KeyReward::Production(5.0)),
             "Production ×5 partout",

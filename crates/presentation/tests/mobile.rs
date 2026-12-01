@@ -998,7 +998,7 @@ fn progress_shows_the_universe_key_goal() {
     tap(&mut app, r);
     let screen = settle(&mut app, 44, 43);
     assert!(
-        screen.contains("Clé de gravité : Big Crunch 1/3"),
+        screen.contains("Clé de gravité : Big Crunch 1/5"),
         "{screen}"
     );
     assert!(screen.contains("Supernovas 2/15 en un cycle"), "{screen}");

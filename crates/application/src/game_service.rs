@@ -653,8 +653,9 @@ impl GameService {
         snap.particles_available = st.particles_available(c);
         snap.bigbang_available = st.can_big_bang();
         snap.bigbang_needed = domain::catalog::balance::BIGBANG_CRUNCHES;
-        snap.particle_production = st.particle_production();
-        snap.particle_fragments = st.particle_fragments();
+        snap.particle_production = st.particle_production(c);
+        snap.particle_fragments = st.particle_fragments(c);
+        snap.nova_cooldown = st.nova_cooldown_left;
         snap.forges.clear();
         snap.forges.extend(
             c.generators

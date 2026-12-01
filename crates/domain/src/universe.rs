@@ -49,6 +49,10 @@ pub struct UniverseRules {
     pub max_generators: Option<usize>,
     /// Ni achat automatique ni automatismes du Laboratoire.
     pub no_automation: bool,
+    /// Secondes minimum entre deux Supernovas (0 = aucune attente).
+    pub nova_cooldown: f64,
+    /// Particules primordiales sans effet (production et fragments).
+    pub no_particles: bool,
 }
 
 impl UniverseRules {
@@ -69,6 +73,8 @@ impl UniverseRules {
         crunch_supernovas: None,
         max_generators: None,
         no_automation: false,
+        nova_cooldown: 0.0,
+        no_particles: false,
     };
 }
 

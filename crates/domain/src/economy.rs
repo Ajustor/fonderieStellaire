@@ -135,7 +135,7 @@ pub fn production_breakdown(
         (P::Upgrades, upgrades),
         (P::Fragments, fragment_multiplier(state.fragments)),
         (P::DarkMatter, state.crunch_production(catalog)),
-        (P::Particles, state.particle_production()),
+        (P::Particles, state.particle_production(catalog)),
         (P::Attractor, state.attractor_production(catalog)),
         (
             P::Nebulae,
