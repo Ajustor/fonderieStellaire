@@ -1,5 +1,37 @@
 # Journal des versions
 
+## v0.26.0 — Quinze univers, choisis au Big Bang
+
+### Nouveautés
+- **15 univers parallèles** (10 nouveaux) en trois niveaux : 5 faciles au
+  petit bonus, 5 moyens, 5 difficiles au gros bonus. Nouveaux : Brise
+  stellaire, Ciel calme, Marée lente, Atelier scellé, Brume noire, Écho, Vide,
+  Silence, Givre, Abîme.
+- **L'univers se choisit au Big Bang** et reste jusqu'au suivant : le Big
+  Crunch garde l'univers en cours.
+- **Clés** : l'objectif compte les Big Crunch faits dans l'univers, parfois
+  avec des Supernovas en un seul cycle (de 1 Big Crunch à 25 Big Crunch +
+  15 Supernovas). Les univers difficiles ont des malus que la puissance ne
+  compense pas : Supernovas espacées, particules ou matière noire sans effet,
+  aucun automatisme.
+- **Nouvelles récompenses de Clés** : clics ×2, Atelier moins cher, matière
+  noire renforcée, Big Crunch dès 9 Supernovas, +1 particule par Big Bang.
+- **2 nouveaux succès** : 10 et 15 Clés (83 au total).
+- **Progrès** : Big Crunch, Big Bang et avancement de la Clé en cours.
+- **Prestiges automatiques visibles** : une Supernova, un Big Crunch ou un Big
+  Bang automatique s'annonce dans le ciel.
+
+### Équilibrage
+- **Big Bang** dès 10 Big Crunch (au lieu de 15), 3 particules pour 10 Big
+  Crunch (15 → 4, 20 → 6).
+- À 2 h de jeu par jour : Clés faciles aux jours 8-9, moyennes aux jours
+  9-10, difficiles aux jours 12-15 ; partie complète en 34 jours.
+
+### Corrections
+- **Big Crunch automatique** : il n'empêche plus de gagner les Clés.
+- **Mobile** : les gerbes des paliers et des succès ne s'affichent plus
+  par-dessus les autres pages que la Fonderie.
+
 ## v0.25.1 — Réglages gardés, écran dégagé
 
 ### Améliorations
