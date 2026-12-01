@@ -1,5 +1,22 @@
 # Journal des versions
 
+## v0.27.0 — Le jeu continue sans toi
+
+### Nouveautés
+- **Rappels Android** : quand le jeu est fermé, le téléphone prévient à la fin
+  d'une recherche, d'une étape du Grand Attracteur, d'une expédition, de la
+  Convergence ou de l'Éveil, et quand les réserves hors-ligne sont pleines.
+  Option « Rappels » dans Options pour les couper.
+- **Automatismes pendant l'absence** : avec l'achat automatique et la
+  Supernova automatique, les 8 premières heures d'absence se jouent à la
+  vitesse hors-ligne (achats, Supernovas, Big Crunch…). Un résumé s'affiche au
+  retour. À 2 h de jeu par jour, la partie complète passe de 34 à 32 jours.
+
+### Améliorations
+- Le délai entre deux Supernovas (univers difficiles) est sauvegardé, continue
+  pendant l'absence et s'affiche dans l'en-tête.
+- Clés des univers moyens : objectifs plus longs (8 à 12 Big Crunch).
+
 ## v0.26.0 — Quinze univers, choisis au Big Bang
 
 ### Nouveautés
