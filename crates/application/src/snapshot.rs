@@ -109,6 +109,8 @@ pub struct PerkView {
     pub id: PerkId,
     pub owned: bool,
     pub affordable: bool,
+    /// Coût réel (Clé de l'Atelier comprise).
+    pub cost: f64,
 }
 
 /// Un niveau de Constellation.
@@ -206,6 +208,8 @@ pub struct GameSnapshot {
     pub total_all: f64,
     pub fragments: f64,
     pub fragments_available: f64,
+    /// Secondes avant la prochaine Supernova possible (0 = maintenant).
+    pub nova_cooldown: f64,
     /// Bonus de production des fragments (0.6 = +60 %).
     pub fragment_bonus: f64,
     pub supernovas: u32,
@@ -291,6 +295,8 @@ pub struct GameSnapshot {
     pub research: Option<ResearchView>,
     /// Univers parallèles.
     pub universe: UniverseId,
+    /// Big Crunch faits dans l'univers en cours (objectif de sa Clé).
+    pub universe_crunches: u32,
     pub universes_unlocked: bool,
     pub universes: Vec<UniverseView>,
     /// Facteur d'entropie du cycle (1 = aucune perte).

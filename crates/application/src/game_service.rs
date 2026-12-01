@@ -351,10 +351,10 @@ impl GameService {
             Command::ToggleAutoBuy => self.state.toggle_autobuy(&self.catalog, &mut ev),
             Command::StartChallenge(id) => self.state.start_challenge(&self.catalog, id, &mut ev),
             Command::AbandonChallenge => self.state.abandon_challenge(&self.catalog, &mut ev),
-            Command::BigCrunch(next) => self.state.big_crunch(&self.catalog, next, &mut ev),
+            Command::BigCrunch => self.state.big_crunch(&self.catalog, &mut ev),
             Command::StartResearch(id) => self.state.start_research(&self.catalog, id, &mut ev),
             Command::ToggleLab(id) => self.state.toggle_lab(&self.catalog, id, &mut ev),
-            Command::BigBang => self.state.big_bang(&self.catalog, &mut ev),
+            Command::BigBang(next) => self.state.big_bang(&self.catalog, next, &mut ev),
             Command::Forge(id) => self.state.forge(&self.catalog, id, &mut ev),
             Command::BuildAttractor => self.state.build_attractor(&self.catalog, &mut ev),
             Command::LaunchExpedition(system) => {
@@ -555,10 +555,18 @@ impl GameService {
         snap.autobuy_unlocked = st.autobuy_unlocked(c);
         snap.autobuy = st.autobuy;
         snap.perks.clear();
-        snap.perks.extend(c.perks.iter().map(|p| PerkView {
-            id: p.id,
-            owned: st.has_perk(p.id),
-            affordable: !st.has_perk(p.id) && st.fragments_spendable() + 1e-9 >= p.cost,
+        let perk_factor = st.perk_cost_factor(c);
+        let sealed = st.rules(c).no_atelier;
+        snap.perks.extend(c.perks.iter().map(|p| {
+            let cost = p.cost * perk_factor;
+            PerkView {
+                id: p.id,
+                owned: st.has_perk(p.id),
+                affordable: !sealed
+                    && !st.has_perk(p.id)
+                    && st.fragments_spendable() + 1e-9 >= cost,
+                cost,
+            }
         }));
         snap.constellations.clear();
         snap.constellations.extend(c.constellations.iter().map(|k| {
@@ -607,8 +615,8 @@ impl GameService {
                 .map(|(p, f)| (p.label(), *f)),
         );
         snap.crunches = st.crunches;
-        snap.crunch_available = st.can_big_crunch();
-        snap.crunch_needed = st.crunch_supernovas_needed();
+        snap.crunch_available = st.can_big_crunch(c);
+        snap.crunch_needed = st.crunch_supernovas_needed(c);
         snap.crunch_production = st.crunch_production(c);
         snap.crunch_production_next = st.crunch_production_with(c, st.crunches + 1);
         snap.crunch_fragments = st.crunch_fragments();
@@ -629,6 +637,7 @@ impl GameService {
             }
         }));
         snap.universe = st.universe;
+        snap.universe_crunches = st.universe_crunches;
         snap.universes_unlocked = st.universes_unlocked();
         snap.universes.clear();
         snap.universes
@@ -641,11 +650,12 @@ impl GameService {
         snap.big_bangs = st.big_bangs;
         snap.particles = st.particles;
         snap.particles_spendable = st.particles_spendable();
-        snap.particles_available = st.particles_available();
+        snap.particles_available = st.particles_available(c);
         snap.bigbang_available = st.can_big_bang();
         snap.bigbang_needed = domain::catalog::balance::BIGBANG_CRUNCHES;
-        snap.particle_production = st.particle_production();
-        snap.particle_fragments = st.particle_fragments();
+        snap.particle_production = st.particle_production(c);
+        snap.particle_fragments = st.particle_fragments(c);
+        snap.nova_cooldown = st.nova_cooldown_left;
         snap.forges.clear();
         snap.forges.extend(
             c.generators

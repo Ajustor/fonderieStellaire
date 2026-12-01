@@ -27,14 +27,15 @@ pub enum Command {
     StartChallenge(ChallengeId),
     /// Abandonne le Défi en cours.
     AbandonChallenge,
-    /// Big Crunch vers un univers (l'origine tant que les univers sont fermés).
-    BigCrunch(UniverseId),
+    /// Big Crunch (dans l'univers en cours).
+    BigCrunch,
     /// Lance une recherche au Laboratoire.
     StartResearch(LabId),
     /// Met en pause / relance un automatisme du Laboratoire.
     ToggleLab(LabId),
-    /// Big Bang : les Big Crunch repartent de zéro contre des particules.
-    BigBang,
+    /// Big Bang vers un univers : les Big Crunch repartent de zéro contre des
+    /// particules, l'univers règle tout le cycle suivant.
+    BigBang(UniverseId),
     /// Forge un générateur primordial.
     Forge(GeneratorId),
     /// Lance la prochaine étape du Grand Attracteur.

@@ -98,7 +98,7 @@ pub struct Ui {
     pub cosmos: Option<Popup>,
     pub cosmos_sel: usize,
     pub cosmos_armed: bool,
-    /// Écran des portails (choix d'univers au Big Crunch, ou consultation).
+    /// Écran des portails (choix d'univers au Big Bang, ou consultation).
     pub portal: Option<crate::widgets::portals::PortalState>,
     /// Menu central (`Échap` dans la fonderie) et ligne choisie.
     pub menu: Option<Popup>,

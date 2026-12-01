@@ -98,6 +98,10 @@ pub enum DomainEvent {
     },
     /// Supernova demandée alors qu'aucun fragment n'est gagnable.
     SupernovaUnavailable,
+    /// Supernova demandée trop tôt dans un univers qui les espace.
+    SupernovaCoolingDown {
+        remaining: f64,
+    },
     /// « Tout acheter » : nombre d'améliorations achetées (0 = rien d'abordable).
     BulkUpgrades {
         count: usize,

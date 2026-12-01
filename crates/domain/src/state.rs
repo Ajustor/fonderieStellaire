@@ -4,7 +4,7 @@ use crate::achievement::{AchievementContext, AchievementId};
 use crate::catalog::balance::{
     BIGBANG_CRUNCHES, CRUNCH_FRAGMENTS, CRUNCH_PRODUCTION, CRUNCH_SUPERNOVAS,
     CRUNCH_SUPERNOVAS_AGAIN, HOLD_HARVEST_INTERVAL, LAB_UNLOCK_CRUNCHES, OFFLINE_CAP_SECS,
-    OFFLINE_RATE, PARTICLES_PER_CRUNCHES, PARTICLE_FRAGMENTS, REVEAL_RATIO,
+    OFFLINE_RATE, PARTICLES_PER_TEN_CRUNCHES, PARTICLE_FRAGMENTS, REVEAL_RATIO,
     UNIVERSES_UNLOCK_CRUNCHES,
 };
 use crate::catalog::Catalog;
@@ -28,7 +28,7 @@ use crate::prestige::{fragment_divisor, fragments_for};
 use crate::relic::{roll_rarity, RelicEffect, RelicId, RelicSet};
 use crate::stardust::Stardust;
 use crate::starmap::{self, StarMap, SystemKind, BASE_FLEETS};
-use crate::universe::{KeyReward, UniverseId, UniverseRules, ENTROPY_FLOOR};
+use crate::universe::{KeyGoal, KeyReward, UniverseId, UniverseRules, ENTROPY_FLOOR};
 use crate::upgrade::{Effect, UpgradeId};
 
 /// Intervalle entre deux vérifications de succès.
@@ -108,9 +108,14 @@ pub struct GameState {
     pub lab_paused: Vec<bool>,
     /// Recherche en cours et secondes restantes.
     pub research: Option<(LabId, f64)>,
-    /// Univers du cycle de Big Crunch en cours, et Clés obtenues.
+    /// Univers en cours (choisi au Big Bang), et Clés obtenues.
     pub universe: UniverseId,
     pub universe_keys: Vec<bool>,
+    /// Big Crunch faits dans l'univers en cours depuis qu'on y est entré.
+    pub universe_crunches: u32,
+    /// Secondes avant la prochaine Supernova possible (univers qui les
+    /// espacent ; non sauvegardé).
+    pub nova_cooldown_left: f64,
     /// `play_time` du début du cycle (pour l'entropie).
     pub run_started: f64,
     /// Big Bang déclenchés et particules primordiales (gagnées / dépensées :
@@ -220,6 +225,8 @@ impl GameState {
             research: None,
             universe: UniverseId::ORIGIN,
             universe_keys: Vec::new(),
+            universe_crunches: 0,
+            nova_cooldown_left: 0.0,
             run_started: 0.0,
             big_bangs: 0,
             particles: 0,
@@ -441,11 +448,14 @@ impl GameState {
         &'a self,
         catalog: &'a Catalog,
     ) -> impl Iterator<Item = PerkEffect> + 'a {
+        // Atelier scellé : seul l'achat automatique fonctionne encore.
+        let sealed = self.rules(catalog).no_atelier;
         catalog
             .perks
             .iter()
             .filter(|p| self.has_perk(p.id))
             .map(|p| p.effect)
+            .filter(move |e| !sealed || matches!(e, PerkEffect::AutoBuyer))
     }
 
     fn has_perk_effect(&self, catalog: &Catalog, f: impl Fn(&PerkEffect) -> bool) -> bool {
@@ -546,6 +556,28 @@ impl GameState {
             .product()
     }
 
+    /// Coût de l'Atelier (Clé de l'Atelier).
+    pub fn perk_cost_factor(&self, catalog: &Catalog) -> f64 {
+        self.key_product(catalog, |r| match r {
+            KeyReward::PerkDiscount(f) => Some(f),
+            _ => None,
+        })
+    }
+
+    /// Valeur des clics : règle de l'univers et Clé de la brise.
+    pub fn click_factor(&self, catalog: &Catalog) -> f64 {
+        self.rules(catalog).click
+            * self.key_product(catalog, |r| match r {
+                KeyReward::Click(f) => Some(f),
+                _ => None,
+            })
+    }
+
+    /// Multiplicateur d'un palier de générateur (×2, ×1,5 dans la Marée lente).
+    pub fn milestone_base(&self, catalog: &Catalog) -> f64 {
+        self.rules(catalog).milestone
+    }
+
     /// Choisir son univers est-il possible ? (10 Big Crunch, ou déjà un Big Bang)
     pub fn universes_unlocked(&self) -> bool {
         self.crunches >= UNIVERSES_UNLOCK_CRUNCHES || self.big_bangs > 0
@@ -581,7 +613,7 @@ impl GameState {
             .product();
         perks
             * self.crunch_fragments()
-            * self.particle_fragments()
+            * self.particle_fragments(catalog)
             * self.map_bonus(SystemKind::Cluster, 0.10)
             * self.boost_factor(BoostKind::Fragments)
             * self.grid_effects().fragments
@@ -677,7 +709,10 @@ impl GameState {
         };
         let level = self.constellation_level(id);
         let cost = def.cost_at(level);
-        if def.is_maxed(level) || self.fragments_spendable() + 1e-9 < cost {
+        if def.is_maxed(level)
+            || self.rules(catalog).no_atelier
+            || self.fragments_spendable() + 1e-9 < cost
+        {
             events.push(fail);
             return;
         }
@@ -800,6 +835,13 @@ impl GameState {
             if id.index() >= n {
                 return false;
             }
+        }
+        if self
+            .rules(catalog)
+            .max_generators
+            .is_some_and(|n| id.index() >= n)
+        {
+            return false;
         }
         let i = id.index();
         i == 0
@@ -1004,7 +1046,9 @@ impl GameState {
                 KeyReward::Comets { rare, .. } => Some(rare),
                 _ => None,
             });
-        if self.active_restriction(catalog) == Some(Restriction::NoComets) {
+        if self.active_restriction(catalog) == Some(Restriction::NoComets)
+            || self.rules(catalog).no_comets
+        {
             // Nuit noire : la prochaine comète n'arrive jamais.
             self.comet.active = None;
             self.comet.next_in = self.comet.next_in.max(1.0) + dt;
@@ -1048,7 +1092,9 @@ impl GameState {
             self.catch_comet(catalog, roll, 1.0 - roll, events);
         }
 
-        if self.autobuy {
+        self.nova_cooldown_left = (self.nova_cooldown_left - dt).max(0.0);
+        let automation = !self.rules(catalog).no_automation;
+        if self.autobuy && automation {
             self.autobuy_timer += dt;
             if self.autobuy_timer >= AUTOBUY_INTERVAL {
                 self.autobuy_timer = 0.0;
@@ -1059,7 +1105,9 @@ impl GameState {
         self.achievement_timer += dt;
         if self.achievement_timer >= ACHIEVEMENT_CHECK_INTERVAL {
             self.achievement_timer = 0.0;
-            self.run_lab_automation(catalog, events);
+            if automation {
+                self.run_lab_automation(catalog, events);
+            }
             if self.auto_fleets {
                 self.run_auto_fleets(catalog, roll, events);
             }
@@ -1146,6 +1194,13 @@ impl GameState {
             events.push(DomainEvent::SupernovaUnavailable);
             return;
         }
+        if self.nova_cooldown_left > 0.0 {
+            events.push(DomainEvent::SupernovaCoolingDown {
+                remaining: self.nova_cooldown_left,
+            });
+            return;
+        }
+        self.nova_cooldown_left = self.rules(catalog).nova_cooldown;
         self.fragments += gained;
         self.fragments_this_run = 0.0;
         self.supernovas += 1;
@@ -1290,7 +1345,12 @@ impl GameState {
             AttractorEffect::DarkMatter(f) => Some(f),
             _ => None,
         });
-        (1.0 + CRUNCH_PRODUCTION * boost).powi(crunches as i32)
+        let universe = self.rules(catalog).dark_matter
+            * self.key_product(catalog, |r| match r {
+                KeyReward::DarkMatter(f) => Some(f),
+                _ => None,
+            });
+        (1.0 + CRUNCH_PRODUCTION * boost * universe).powi(crunches as i32)
     }
 
     /// Multiplicateur de fragments de la matière noire.
@@ -1299,33 +1359,41 @@ impl GameState {
     }
 
     /// Supernovas nécessaires pour le prochain Big Crunch : 15 pour le tout
-    /// premier, 10 ensuite.
-    pub fn crunch_supernovas_needed(&self) -> u32 {
+    /// premier, 10 ensuite (moins avec l'Écho ou sa Clé).
+    pub fn crunch_supernovas_needed(&self, catalog: &Catalog) -> u32 {
         if self.crunches == 0 && self.big_bangs == 0 {
-            CRUNCH_SUPERNOVAS
-        } else {
-            CRUNCH_SUPERNOVAS_AGAIN
+            return CRUNCH_SUPERNOVAS;
         }
+        let key = catalog
+            .universes
+            .iter()
+            .filter(|u| self.has_universe_key(u.id))
+            .filter_map(|u| match u.key_reward {
+                Some(KeyReward::CrunchSupernovas(n)) => Some(n),
+                _ => None,
+            })
+            .min()
+            .unwrap_or(CRUNCH_SUPERNOVAS_AGAIN);
+        let rule = self
+            .rules(catalog)
+            .crunch_supernovas
+            .unwrap_or(CRUNCH_SUPERNOVAS_AGAIN);
+        CRUNCH_SUPERNOVAS_AGAIN.min(key).min(rule)
     }
 
     /// Le Big Crunch est-il possible ? (assez de Supernovas, aucun Défi en cours)
-    pub fn can_big_crunch(&self) -> bool {
-        self.supernovas >= self.crunch_supernovas_needed() && self.challenge.is_none()
+    pub fn can_big_crunch(&self, catalog: &Catalog) -> bool {
+        self.supernovas >= self.crunch_supernovas_needed(catalog) && self.challenge.is_none()
     }
 
     /// Big Crunch : remet à zéro tout le niveau Supernova (fragments, Atelier,
     /// Constellations, Supernovas, Défis) contre un bonus permanent.
     /// Les succès, les statistiques et les comètes capturées sont conservés.
-    pub fn big_crunch(
-        &mut self,
-        catalog: &Catalog,
-        next: UniverseId,
-        events: &mut Vec<DomainEvent>,
-    ) {
-        if !self.can_big_crunch() {
+    pub fn big_crunch(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
+        if !self.can_big_crunch(catalog) {
             events.push(DomainEvent::BigCrunchUnavailable {
                 supernovas: self.supernovas,
-                needed: self.crunch_supernovas_needed(),
+                needed: self.crunch_supernovas_needed(catalog),
             });
             return;
         }
@@ -1354,19 +1422,12 @@ impl GameState {
             })
             .max()
             .unwrap_or(0);
-        // Univers du prochain cycle (l'origine tant que les univers sont fermés).
-        self.universe = if self.universes_unlocked() && catalog.universe(next).is_some() {
-            next
-        } else {
-            UniverseId::ORIGIN
-        };
+        // On reste dans l'univers en cours : il se choisit au Big Bang.
+        self.universe_crunches += 1;
         self.reset_run(catalog);
         self.mark_milestone(1);
         events.push(DomainEvent::BigCrunch {
             crunches: self.crunches,
-        });
-        events.push(DomainEvent::UniverseEntered {
-            universe: self.universe,
         });
         // « Départ lancé » peut suffire pour une Clé à objectif bas.
         self.check_universe_key(catalog, events);
@@ -1380,13 +1441,29 @@ impl GameState {
         };
         if def.key_reward.is_none()
             || self.has_universe_key(def.id)
-            || self.supernovas < def.key_goal
+            || !def.key_goal.is_met(self.universe_crunches, self.supernovas)
         {
             return;
         }
         self.universe_keys[def.id.index()] = true;
         events.push(DomainEvent::UniverseKeyEarned { universe: def.id });
         self.check_achievements(catalog, events);
+    }
+
+    /// Objectif de la Clé de l'univers en cours, si elle reste à gagner.
+    pub fn missing_key_goal(&self, catalog: &Catalog) -> Option<KeyGoal> {
+        catalog
+            .universe(self.universe)
+            .filter(|def| def.key_reward.is_some() && !self.has_universe_key(def.id))
+            .map(|def| def.key_goal)
+    }
+
+    /// Le Big Crunch automatique attend-il la Clé ? Oui seulement quand les
+    /// Big Crunch de l'objectif sont faits et qu'il manque des Supernovas
+    /// (un Big Crunch remettrait leur compteur à zéro).
+    pub fn crunch_waits_for_key(&self, catalog: &Catalog) -> bool {
+        self.missing_key_goal(catalog)
+            .is_some_and(|g| self.universe_crunches >= g.crunches && self.supernovas < g.supernovas)
     }
 
     /// Le Laboratoire est-il ouvert ? (dès le premier Big Crunch, ou déjà un Big Bang)
@@ -1399,12 +1476,18 @@ impl GameState {
     // ------------------------------------------------------------------
 
     /// Multiplicateur de production des particules : ×10 par particule.
-    pub fn particle_production(&self) -> f64 {
+    pub fn particle_production(&self, catalog: &Catalog) -> f64 {
+        if self.rules(catalog).no_particles {
+            return 1.0;
+        }
         crate::cosmos::particle_production_for(self.particles)
     }
 
     /// Multiplicateur de fragments des particules : +25 % par particule.
-    pub fn particle_fragments(&self) -> f64 {
+    pub fn particle_fragments(&self, catalog: &Catalog) -> f64 {
+        if self.rules(catalog).no_particles {
+            return 1.0;
+        }
         1.0 + PARTICLE_FRAGMENTS * self.particles as f64
     }
 
@@ -1412,24 +1495,33 @@ impl GameState {
         self.particles.saturating_sub(self.particles_spent)
     }
 
-    /// Le Big Bang est-il possible ? (15 Big Crunch, aucun Défi en cours)
+    /// Le Big Bang est-il possible ? (10 Big Crunch, aucun Défi en cours)
     pub fn can_big_bang(&self) -> bool {
         self.crunches >= BIGBANG_CRUNCHES && self.challenge.is_none()
     }
 
-    /// Particules que rapporterait un Big Bang maintenant.
-    pub fn particles_available(&self) -> u32 {
-        if self.can_big_bang() {
-            particles_for(self.crunches, PARTICLES_PER_CRUNCHES)
-        } else {
-            0
+    /// Particules que rapporterait un Big Bang maintenant (Clé du givre comprise).
+    pub fn particles_available(&self, catalog: &Catalog) -> u32 {
+        if !self.can_big_bang() {
+            return 0;
         }
+        let keys: u32 = catalog
+            .universes
+            .iter()
+            .filter(|u| self.has_universe_key(u.id))
+            .filter_map(|u| match u.key_reward {
+                Some(KeyReward::Particles(n)) => Some(n),
+                _ => None,
+            })
+            .sum();
+        particles_for(self.crunches, PARTICLES_PER_TEN_CRUNCHES) + keys
     }
 
     /// Big Bang : remet à zéro les Big Crunch (et tout le niveau Supernova)
     /// contre des particules primordiales. Le Laboratoire, les Clés d'univers,
     /// les succès, les forges et le Grand Attracteur sont conservés.
-    pub fn big_bang(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
+    /// L'univers `next` (s'il existe) règle tout le cycle jusqu'au prochain Big Bang.
+    pub fn big_bang(&mut self, catalog: &Catalog, next: UniverseId, events: &mut Vec<DomainEvent>) {
         if !self.can_big_bang() {
             events.push(DomainEvent::BigBangUnavailable {
                 crunches: self.crunches,
@@ -1437,7 +1529,7 @@ impl GameState {
             });
             return;
         }
-        let gained = self.particles_available();
+        let gained = self.particles_available(catalog);
         self.particles += gained;
         self.big_bangs += 1;
         self.crunches = 0;
@@ -1462,12 +1554,21 @@ impl GameState {
             })
             .max()
             .unwrap_or(0);
-        self.universe = UniverseId::ORIGIN;
+        self.universe = if catalog.universe(next).is_some() {
+            next
+        } else {
+            UniverseId::ORIGIN
+        };
+        self.universe_crunches = 0;
+        self.nova_cooldown_left = 0.0;
         self.reset_run(catalog);
         self.mark_milestone(2);
         events.push(DomainEvent::BigBang {
             particles_gained: gained,
             total_particles: self.particles,
+        });
+        events.push(DomainEvent::UniverseEntered {
+            universe: self.universe,
         });
         self.check_achievements(catalog, events);
     }
@@ -2588,22 +2689,30 @@ impl GameState {
                 }
             }
         }
-        if self.lab_active(catalog, LabEffect::AutoSupernova) && self.challenge.is_none() {
+        if self.lab_active(catalog, LabEffect::AutoSupernova)
+            && self.challenge.is_none()
+            && self.nova_cooldown_left <= 0.0
+        {
             let gain = self.fragments_available_with(catalog);
             if gain >= 5.0f64.max(self.fragments) {
                 self.supernova(catalog, events);
             }
         }
-        // Big Bang avant Big Crunch : à 15 Big Crunch, le Big Bang passe en premier.
+        // Big Bang avant Big Crunch, dans le même univers, une fois sa Clé
+        // obtenue.
         if self.lab_active(catalog, LabEffect::AutoBigBang)
             && self.big_bangs > 0
             && self.can_big_bang()
+            && self.missing_key_goal(catalog).is_none()
         {
-            self.big_bang(catalog, events);
-        }
-        if self.lab_active(catalog, LabEffect::AutoCrunch) && self.can_big_crunch() {
             let universe = self.universe;
-            self.big_crunch(catalog, universe, events);
+            self.big_bang(catalog, universe, events);
+        }
+        if self.lab_active(catalog, LabEffect::AutoCrunch)
+            && self.can_big_crunch(catalog)
+            && !self.crunch_waits_for_key(catalog)
+        {
+            self.big_crunch(catalog, events);
         }
     }
 
@@ -2723,13 +2832,17 @@ impl GameState {
             });
             return;
         };
-        if self.has_perk(id) || self.fragments_spendable() + 1e-9 < def.cost {
+        let cost = def.cost * self.perk_cost_factor(catalog);
+        if self.has_perk(id)
+            || self.rules(catalog).no_atelier
+            || self.fragments_spendable() + 1e-9 < cost
+        {
             events.push(DomainEvent::PurchaseFailed {
                 target: PurchaseTarget::Perk(id),
             });
             return;
         }
-        self.fragments_spent += def.cost;
+        self.fragments_spent += cost;
         self.perks[id.index()] = true;
         events.push(DomainEvent::PerkPurchased { perk: id });
         if def.effect == PerkEffect::AutoBuyer {
@@ -3367,15 +3480,15 @@ mod tests {
     #[test]
     fn only_the_first_big_crunch_needs_15_supernovas() {
         let (c, mut s, mut ev) = setup();
-        assert_eq!(s.crunch_supernovas_needed(), 15);
+        assert_eq!(s.crunch_supernovas_needed(&c), 15);
         s.supernovas = 15;
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert_eq!(s.crunches, 1);
-        assert_eq!(s.crunch_supernovas_needed(), 10);
+        assert_eq!(s.crunch_supernovas_needed(&c), 10);
 
         ev.clear();
         s.supernovas = 9;
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert_eq!(
             ev,
             [DomainEvent::BigCrunchUnavailable {
@@ -3384,19 +3497,19 @@ mod tests {
             }]
         );
         s.supernovas = 10;
-        assert!(s.can_big_crunch());
+        assert!(s.can_big_crunch(&c));
 
         // Après un Big Bang, les Big Crunch repartent de zéro mais restent à 10.
         s.crunches = 0;
         s.big_bangs = 1;
-        assert_eq!(s.crunch_supernovas_needed(), 10);
+        assert_eq!(s.crunch_supernovas_needed(&c), 10);
     }
 
     #[test]
     fn big_crunch_resets_the_supernova_layer() {
         let (c, mut s, mut ev) = setup();
         s.supernovas = 14;
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert_eq!(
             ev,
             [DomainEvent::BigCrunchUnavailable {
@@ -3421,7 +3534,7 @@ mod tests {
         let hold = c.upgrade_by_key("hold_0").unwrap();
         s.upgrades[hold.index()] = true;
 
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert!(ev.contains(&DomainEvent::BigCrunch { crunches: 1 }));
         assert_eq!(s.crunches, 1);
         // Remis à zéro.
@@ -3462,7 +3575,7 @@ mod tests {
         // Pas de Big Crunch pendant un Défi.
         s.supernovas = 20;
         s.challenge = Some(c.challenge_by_key("ch_noclick").unwrap());
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert!(matches!(ev[0], DomainEvent::BigCrunchUnavailable { .. }));
     }
 
@@ -3529,6 +3642,7 @@ mod tests {
         s.lab[lab(&c, "lab_autocrunch").index()] = true;
         s.crunches = 11;
         s.universe = UniverseId(1);
+        s.universe_keys[1] = true;
         s.supernovas = 9;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.crunches, 11, "pas assez de Supernovas");
@@ -3548,10 +3662,40 @@ mod tests {
     }
 
     #[test]
+    fn automatic_prestiges_wait_for_the_universe_key() {
+        let (c, mut s, mut ev) = setup();
+        s.lab[lab(&c, "lab_autocrunch").index()] = true;
+        s.lab[lab(&c, "lab_autobang").index()] = true;
+        let gravity = universe(&c, "gravity");
+        let goal = c.universe(gravity).unwrap().key_goal;
+        assert_eq!((goal.crunches, goal.supernovas), (5, 15));
+        s.big_bangs = 1;
+        s.universe = gravity;
+        s.crunches = 5;
+        s.supernovas = 10;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(s.crunches, 6, "il manque des Big Crunch : on continue");
+        assert_eq!(s.universe_crunches, 1);
+        assert_eq!(s.universe, gravity, "le Big Crunch garde l'univers");
+        s.universe_crunches = 5;
+        s.supernovas = 10;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(s.crunches, 6, "il ne manque que des Supernovas : on attend");
+        s.crunches = 10;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(s.big_bangs, 1, "le Big Bang attend aussi la Clé");
+        s.universe_keys[gravity.index()] = true;
+        s.tick(&c, 2.0, 0.5, &mut ev);
+        assert_eq!(s.big_bangs, 2, "Clé obtenue : Big Bang automatique");
+        assert_eq!(s.universe, gravity, "dans le même univers");
+        assert_eq!(s.universe_crunches, 0);
+    }
+
+    #[test]
     fn auto_big_bang_needs_a_first_manual_one() {
         let (c, mut s, mut ev) = setup();
         s.lab[lab(&c, "lab_autobang").index()] = true;
-        s.crunches = 15;
+        s.crunches = 10;
         s.tick(&c, 2.0, 0.5, &mut ev);
         assert_eq!(s.big_bangs, 0, "le premier Big Bang reste manuel");
         s.big_bangs = 1;
@@ -3622,7 +3766,7 @@ mod tests {
         s.challenges_done[0] = true;
         s.constellations[0] = 5;
         s.supernovas = 15;
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert!(s.perks[0], "Mémoire de l'Atelier");
         assert!(s.challenges_done[0], "Défis gravés");
         assert_eq!(
@@ -3676,18 +3820,148 @@ mod tests {
     }
 
     #[test]
-    fn universes_open_at_10_crunches() {
+    fn the_universe_is_chosen_at_the_big_bang() {
         let (c, mut s, mut ev) = setup();
         let gravity = universe(&c, "gravity");
-        s.supernovas = 15;
-        s.big_crunch(&c, gravity, &mut ev);
-        assert_eq!(s.universe, UniverseId::ORIGIN, "fermés avant 10 Big Crunch");
+        s.big_bangs = 1;
+        s.universe = gravity;
+        s.supernovas = 10;
+        s.crunches = 3;
+        s.big_crunch(&c, &mut ev);
+        assert_eq!(s.universe, gravity, "le Big Crunch garde l'univers");
+        assert_eq!(s.universe_crunches, 1);
+        let desert = universe(&c, "desert");
         s.crunches = 10;
-        s.supernovas = 15;
         ev.clear();
-        s.big_crunch(&c, gravity, &mut ev);
-        assert_eq!(s.universe, gravity);
-        assert!(ev.contains(&DomainEvent::UniverseEntered { universe: gravity }));
+        s.big_bang(&c, desert, &mut ev);
+        assert_eq!(s.universe, desert);
+        assert_eq!(s.universe_crunches, 0);
+        assert!(ev.contains(&DomainEvent::UniverseEntered { universe: desert }));
+    }
+
+    #[test]
+    fn new_universe_rules_apply() {
+        let (c, mut s, mut ev) = setup();
+        s.owned[0] = 30;
+        s.owned[1] = 10;
+        let base_click = economy::click_value(&c, &s);
+        let base_prod = economy::total_production(&c, &s);
+        // Brise stellaire : clics ×5, production ×0,8.
+        s.universe = universe(&c, "breeze");
+        let ratio = economy::click_value(&c, &s) / base_click;
+        assert!((4.0..=5.0 + 1e-9).contains(&ratio), "{ratio}");
+        // Marée lente : un palier (25 Sondes) ×1,5 au lieu de ×2, coûts ×0,5.
+        s.universe = universe(&c, "tide");
+        let sondes = economy::generator_multiplier(&c, &s, GeneratorId(0));
+        assert!((sondes - 1.5).abs() < 1e-9, "{sondes}");
+        // Brume noire : 2 Big Crunch → ×1,5².
+        s.crunches = 2;
+        s.universe = universe(&c, "mist");
+        assert!((s.crunch_production(&c) - 2.25).abs() < 1e-9);
+        // Écho : Big Crunch dès 8 Supernovas.
+        s.big_bangs = 1;
+        s.universe = universe(&c, "echo");
+        assert_eq!(s.crunch_supernovas_needed(&c), 8);
+        // Vide : pas de 6e générateur.
+        s.universe = universe(&c, "void");
+        s.total_run = 1e40;
+        s.supernovas = 50;
+        assert!(s.is_visible(&c, GeneratorId(4)));
+        assert!(!s.is_visible(&c, GeneratorId(5)));
+        // Givre : aucun gain hors-ligne.
+        s.universe = universe(&c, "frost");
+        assert_eq!(s.offline_terms(&c).0, 0.0);
+        // Ciel calme : aucune comète.
+        s.universe = universe(&c, "calm");
+        s.comet.next_in = 0.5;
+        s.tick(&c, 1.0, 0.5, &mut ev);
+        assert!(s.comet.active.is_none());
+        assert!(base_prod > 0.0);
+    }
+
+    #[test]
+    fn sealed_workshop_and_silence() {
+        let c = Catalog::standard();
+        let mut s = autobuying_state(&c);
+        let mut ev = Vec::new();
+        let start = c.perk_by_key("perk_start").unwrap();
+        s.perks[start.index()] = true;
+        assert!(s.perk_effects(&c).count() >= 2);
+        // Atelier scellé : seul l'achat automatique reste, plus d'achat.
+        s.universe = universe(&c, "sealed");
+        let effects: Vec<_> = s.perk_effects(&c).collect();
+        assert_eq!(effects, vec![PerkEffect::AutoBuyer]);
+        s.perks[start.index()] = false;
+        s.fragments = 1e9;
+        s.buy_perk(&c, start, &mut ev);
+        assert!(!s.has_perk(start));
+        // Silence : l'achat automatique ne fait rien.
+        s.universe = universe(&c, "silence");
+        s.stardust = Stardust::new(1e9);
+        let owned = s.owned.clone();
+        s.tick(&c, 3.0, 0.5, &mut ev);
+        assert_eq!(s.owned, owned, "aucun achat automatique");
+    }
+
+    #[test]
+    fn hard_universes_bite_whatever_the_power() {
+        let (c, mut s, mut ev) = setup();
+        s.particles = 6;
+        s.crunches = 4;
+        s.total_run = 1e14;
+        // Vide et Abîme : particules sans effet.
+        s.universe = universe(&c, "void");
+        assert_eq!(s.particle_production(&c), 1.0);
+        assert_eq!(s.particle_fragments(&c), 1.0);
+        // Givre : matière noire sans effet.
+        s.universe = universe(&c, "frost");
+        assert_eq!(s.crunch_production(&c), 1.0);
+        // Entropie : une Supernova par minute au plus.
+        s.universe = universe(&c, "entropy");
+        s.supernova(&c, &mut ev);
+        assert_eq!(s.supernovas, 1);
+        s.total_run = 1e14;
+        ev.clear();
+        s.supernova(&c, &mut ev);
+        assert_eq!(s.supernovas, 1, "trop tôt");
+        assert!(matches!(
+            ev.last(),
+            Some(DomainEvent::SupernovaCoolingDown { .. })
+        ));
+        s.tick(&c, 61.0, 0.5, &mut ev);
+        s.total_run = 1e14;
+        s.supernova(&c, &mut ev);
+        assert_eq!(s.supernovas, 2, "une minute plus tard");
+    }
+
+    #[test]
+    fn new_key_rewards_apply() {
+        let (c, mut s, mut ev) = setup();
+        s.owned[1] = 10;
+        let click = economy::click_value(&c, &s);
+        let key = |s: &mut GameState, k: &str| {
+            let id = c.universe_by_key(k).unwrap();
+            s.universe_keys[id.index()] = true;
+        };
+        key(&mut s, "breeze");
+        assert!((economy::click_value(&c, &s) / click - 2.0).abs() < 1e-9);
+        let start = c.perk_by_key("perk_start").unwrap();
+        let cost = c.perk(start).unwrap().cost;
+        key(&mut s, "sealed");
+        s.fragments = cost * 0.75;
+        s.buy_perk(&c, start, &mut ev);
+        assert!(s.has_perk(start), "Atelier 25 % moins cher");
+        s.crunches = 1;
+        key(&mut s, "mist");
+        assert!((s.crunch_production(&c) - 2.1).abs() < 1e-9);
+        key(&mut s, "silence");
+        assert!((s.crunch_production(&c) - (1.0 + 1.1 * 1.5)).abs() < 1e-9);
+        s.big_bangs = 1;
+        key(&mut s, "echo");
+        assert_eq!(s.crunch_supernovas_needed(&c), 9);
+        s.crunches = 10;
+        key(&mut s, "frost");
+        assert_eq!(s.particles_available(&c), 4, "3 + 1 de la Clé du givre");
     }
 
     #[test]
@@ -3731,30 +4005,42 @@ mod tests {
         let (c, mut s, mut ev) = setup();
         let desert = universe(&c, "desert");
         s.crunches = 10;
-        s.supernovas = 15;
-        s.big_crunch(&c, desert, &mut ev);
-        s.owned[1] = 10;
-        let prod_in_desert = economy::total_production(&c, &s);
-        // 25 Supernovas dans le Désert → Clé des sables.
-        s.supernovas = 24;
-        s.total_run = 1e14;
+        s.big_bang(&c, desert, &mut ev);
+        // 6 Big Crunch dans le Désert → Clé des sables.
+        for _ in 0..5 {
+            s.supernovas = 10;
+            s.big_crunch(&c, &mut ev);
+        }
+        assert!(!s.has_universe_key(desert));
+        s.supernovas = 10;
         ev.clear();
-        s.supernova(&c, &mut ev);
+        s.big_crunch(&c, &mut ev);
         assert!(ev.contains(&DomainEvent::UniverseKeyEarned { universe: desert }));
         assert!(s.has_universe_key(desert));
         assert!(s.has_achievement(c.achievement_by_key("key1").unwrap()));
         // Retour à l'origine : la Clé reste, production ×2 partout.
-        s.supernovas = 15;
-        s.big_crunch(&c, UniverseId::ORIGIN, &mut ev);
+        s.crunches = 10;
+        s.big_bang(&c, UniverseId::ORIGIN, &mut ev);
         s.owned[1] = 10;
         let prod_origin = economy::total_production(&c, &s);
-        assert!(
-            prod_origin > 0.0 && prod_in_desert > prod_origin,
-            "le Désert ×10 > la Clé ×2"
-        );
+        assert!(prod_origin > 0.0);
         s.universe_keys[desert.index()] = false;
         let without_key = economy::total_production(&c, &s);
         assert!((prod_origin / without_key - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_key_with_supernovas_needs_them_in_one_cycle() {
+        let (c, mut s, mut ev) = setup();
+        let gravity = universe(&c, "gravity");
+        s.crunches = 10;
+        s.big_bang(&c, gravity, &mut ev);
+        s.universe_crunches = 5;
+        s.supernovas = 14;
+        s.total_run = 1e14;
+        ev.clear();
+        s.supernova(&c, &mut ev);
+        assert!(ev.contains(&DomainEvent::UniverseKeyEarned { universe: gravity }));
     }
 
     #[test]
@@ -3935,20 +4221,24 @@ mod tests {
     }
 
     #[test]
-    fn big_bang_needs_15_crunches_and_resets_the_crunch_layer() {
+    fn big_bang_needs_10_crunches_and_resets_the_crunch_layer() {
         let (c, mut s, mut ev) = setup();
-        s.crunches = 14;
-        s.big_bang(&c, &mut ev);
+        s.crunches = 9;
+        s.big_bang(&c, UniverseId::ORIGIN, &mut ev);
         assert!(matches!(
             ev.last(),
-            Some(DomainEvent::BigBangUnavailable { crunches: 14, .. })
+            Some(DomainEvent::BigBangUnavailable { crunches: 9, .. })
         ));
-        // Une particule par tranche de 5 Big Crunch sacrifiés.
-        for (crunches, particles) in [(15, 3), (19, 3), (20, 4), (30, 6)] {
+        // 3 particules pour 10 Big Crunch sacrifiés, arrondi en dessous.
+        for (crunches, particles) in [(10, 3), (15, 4), (19, 5), (20, 6)] {
             s.crunches = crunches;
-            assert_eq!(s.particles_available(), particles, "{crunches} Big Crunch");
+            assert_eq!(
+                s.particles_available(&c),
+                particles,
+                "{crunches} Big Crunch"
+            );
         }
-        s.crunches = 17;
+        s.crunches = 10;
         s.dark_matter_spent = 20;
         s.supernovas = 15;
         s.fragments = 1e4;
@@ -3957,7 +4247,7 @@ mod tests {
         s.universe = UniverseId(2);
         let prod_before = economy::permanent_multiplier(&c, &s);
         ev.clear();
-        s.big_bang(&c, &mut ev);
+        s.big_bang(&c, UniverseId::ORIGIN, &mut ev);
         assert!(ev.iter().any(|e| matches!(
             e,
             DomainEvent::BigBang {
@@ -3973,8 +4263,8 @@ mod tests {
         assert!(s.lab[0], "le Laboratoire est gardé");
         assert!(s.universe_keys[1], "les Clés sont gardées");
         assert!(s.lab_unlocked() && s.universes_unlocked());
-        assert_eq!(s.particle_production(), 1000.0);
-        assert_eq!(s.particle_fragments(), 1.75);
+        assert_eq!(s.particle_production(&c), 1000.0);
+        assert_eq!(s.particle_fragments(&c), 1.75);
         assert!(economy::permanent_multiplier(&c, &s) < prod_before);
         assert!(s.has_achievement(c.achievement_by_key("bang1").unwrap()));
     }
@@ -3992,7 +4282,7 @@ mod tests {
         assert!(s.is_forged(neutron));
         assert!(s.is_visible(&c, neutron));
         assert_eq!(s.particles_spendable(), 2);
-        assert_eq!(s.particle_production(), 1000.0, "le bonus reste entier");
+        assert_eq!(s.particle_production(&c), 1000.0, "le bonus reste entier");
         s.forge(&c, reality, &mut ev);
         assert_eq!(s.particles_spendable(), 0);
         s.forge(&c, gen(&c, 14), &mut ev);

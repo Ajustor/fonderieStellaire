@@ -951,11 +951,11 @@ impl App {
                     }
                 }
                 self.update_bang(now);
-                // Fin de la plongée dans un portail : le Big Crunch commence.
+                // Fin de la plongée dans un portail : le Big Bang commence.
                 if let Some(p) = self.ui.portal {
                     if p.dive_progress(now) == Some(1.0) {
                         self.ui.portal = None;
-                        self.start_crunch_into(domain::UniverseId(p.sel));
+                        self.start_bang_into(domain::UniverseId(p.sel));
                     }
                 }
                 if let Some((start, _)) = self.vis.key_ceremony {
@@ -1001,10 +1001,11 @@ impl App {
         };
         let t = bang.t(now);
         if !bang.committed && t >= crate::screens::bigbang::COMMIT_AT {
+            let universe = bang.universe;
             if let Some(b) = self.vis.bang.as_mut() {
                 b.committed = true;
             }
-            self.command(Command::BigBang);
+            self.command(Command::BigBang(universe));
         }
         if self.vis.bang.as_ref().is_some_and(|b| b.is_done(now)) {
             self.vis.bang = None;
@@ -1049,7 +1050,7 @@ impl App {
                 n.committed = true;
             }
             let cmd = match self.vis.nova.as_ref() {
-                Some(n) if n.crunch => Command::BigCrunch(n.universe),
+                Some(n) if n.crunch => Command::BigCrunch,
                 Some(n) => n
                     .challenge
                     .map_or(Command::Supernova, Command::StartChallenge),
@@ -1359,7 +1360,7 @@ impl App {
                     Intent::NextPanel | Intent::Down => {
                         portal.select(now, (portal.sel + 1).min(n.saturating_sub(1)));
                     }
-                    Intent::Buy | Intent::Yes if portal.crunch => portal.chosen_at = Some(now),
+                    Intent::Buy | Intent::Yes if portal.choose => portal.chosen_at = Some(now),
                     Intent::Escape
                     | Intent::No
                     | Intent::Quit
@@ -1634,7 +1635,7 @@ impl App {
                         theme::GREY,
                         "Cosmogonie",
                         format!(
-                            "S'ouvre au 10e Big Crunch ({}/10) · Big Bang au {need}e",
+                            "S'ouvre au {need}e Big Crunch ({}/{need}), avec le Big Bang",
                             self.snap.crunches
                         ),
                     );
@@ -1669,14 +1670,12 @@ impl App {
                         now,
                         theme::GREY,
                         "Univers parallèles",
-                        format!("S'ouvrent au 10e Big Crunch ({}/10)", self.snap.crunches),
+                        format!(
+                            "Se choisissent au Big Bang, dès le 10e Big Crunch ({}/10)",
+                            self.snap.crunches
+                        ),
                     );
                 }
-            }
-            Intent::BigCrunch if self.snap.crunch_available && self.snap.universes_unlocked => {
-                // Le choix de l'univers tient lieu de confirmation.
-                let current = self.snap.universe.index();
-                self.ui.portal = Some(PortalState::new(now, current, true));
             }
             Intent::BigCrunch => {
                 if self.snap.crunch_available {
@@ -1686,7 +1685,7 @@ impl App {
                         closing_at: None,
                     });
                 } else {
-                    self.command(Command::BigCrunch(domain::UniverseId::ORIGIN));
+                    self.command(Command::BigCrunch);
                 }
             }
             Intent::Challenges => {
@@ -1843,15 +1842,14 @@ impl App {
         match self.cosmos_ctx_item().1 {
             Some(CosmosItem::BigBang) => {
                 if !self.snap.bigbang_available {
-                    self.command(Command::BigBang);
+                    self.command(Command::BigBang(self.snap.universe));
                 } else if self.ui.cosmos_armed {
+                    // Le choix de l'univers lance le Big Bang.
                     self.ui.cosmos_armed = false;
                     self.ui.cosmos = None;
                     self.ui.shop = None;
-                    let gained = self.snap.particles_available;
-                    let total = self.snap.particles + gained;
-                    let prod = domain::cosmos::particle_production_for(total);
-                    self.vis.bang = Some(BangSequence::new(now, gained, total, prod));
+                    let current = self.snap.universe.index();
+                    self.ui.portal = Some(PortalState::new(now, current, true));
                 } else {
                     self.ui.cosmos_armed = true;
                 }
@@ -2177,7 +2175,17 @@ impl App {
     }
 
     pub(crate) fn start_crunch(&mut self) {
-        self.start_crunch_into(domain::UniverseId::ORIGIN);
+        self.start_crunch_into(self.snap.universe);
+    }
+
+    /// Séquence du Big Bang vers l'univers choisi ; validée à l'éclair.
+    pub(crate) fn start_bang_into(&mut self, universe: domain::UniverseId) {
+        let gained = self.snap.particles_available;
+        let total = self.snap.particles + gained;
+        let prod = domain::cosmos::particle_production_for(total);
+        let mut bang = BangSequence::new(self.now, gained, total, prod);
+        bang.universe = universe;
+        self.vis.bang = Some(bang);
     }
 
     /// Séquence du Big Crunch vers un univers ; validée au milieu de l'animation.
@@ -2215,13 +2223,59 @@ impl App {
             DomainEvent::AchievementUnlocked { .. } => Sfx::Achievement,
             DomainEvent::CometCaught { .. } => Sfx::Comet,
             // Avec l'animation, son grand son est parti à son début.
-            DomainEvent::Supernova { .. } if self.vis.nova.is_none() => Sfx::Milestone,
+            DomainEvent::Supernova { .. } | DomainEvent::BigCrunch { .. }
+                if self.vis.nova.is_none() =>
+            {
+                Sfx::Milestone
+            }
+            DomainEvent::BigBang { .. } if self.vis.bang.is_none() => Sfx::Milestone,
             DomainEvent::ChallengeCompleted { .. } => Sfx::Challenge,
             _ => return None,
         })
     }
 
+    /// Prestige automatique (sans séquence plein écran) : éclair, gerbe et
+    /// nom de l'événement dans le ciel, pour que le joueur le voie passer.
+    fn sky_prestige(&mut self, label: &str, color: Rgb) {
+        let sky = inner(self.ui.layout.sky);
+        if sky.is_empty() {
+            return;
+        }
+        let now = self.now;
+        let x = sky.x as f64 + sky.width as f64 / 2.0;
+        let y = sky.y as f64 + sky.height as f64 / 2.0;
+        self.vis.sky_flash = now;
+        self.vis.sky_flash_color = color;
+        self.vis
+            .explode(x, y, 60, 30.0, &[color, theme::WHITE, theme::GOLD]);
+        self.vis.sky_banner = Some((label.to_string(), now, color));
+    }
+
+    /// Particules vivantes (tests des effets).
+    #[doc(hidden)]
+    pub fn particle_count(&self) -> usize {
+        self.vis.particles.alive_count()
+    }
+
+    /// Univers qui espace les Supernovas : combien de temps attendre.
+    fn toast_nova_cooldown(&mut self, remaining: f64) {
+        self.toasts.push(
+            self.now,
+            theme::GREY,
+            "Supernova en charge",
+            format!(
+                "Cet univers les espace : encore {}",
+                fmt::duration(remaining.ceil())
+            ),
+        );
+    }
+
     pub(crate) fn start_supernova(&mut self) {
+        if self.snap.nova_cooldown > 0.0 {
+            let remaining = self.snap.nova_cooldown;
+            self.toast_nova_cooldown(remaining);
+            return;
+        }
         self.play(crate::sound::Sfx::Supernova);
         let gained = self.snap.fragments_available;
         let old_bonus = self.snap.fragment_bonus;
@@ -2801,6 +2855,9 @@ impl App {
                 self.ui.upg_scroll = 0;
                 self.vis.bar_fill = [0.0; GEN_SLOTS];
                 self.vis.roll_counter(now);
+                if self.vis.nova.is_none() {
+                    self.sky_prestige("✹ Supernova automatique", theme::PINK);
+                }
                 self.log(
                     Kind::Supernova,
                     format!(
@@ -2888,6 +2945,9 @@ impl App {
                 self.ui.upg_scroll = 0;
                 self.vis.bar_fill = [0.0; GEN_SLOTS];
                 self.vis.roll_counter(now);
+                if self.vis.nova.is_none() {
+                    self.sky_prestige("✶ Big Crunch automatique", theme::PINK.glow(0.3));
+                }
             }
             DomainEvent::LabResearchStarted { node } => {
                 let name = self.lab_name(node);
@@ -2972,6 +3032,9 @@ impl App {
                 particles_gained,
                 total_particles,
             } => {
+                if self.vis.bang.is_none() {
+                    self.sky_prestige(&format!("{PARTICLE} Big Bang automatique"), theme::GOLD);
+                }
                 self.log(
                     Kind::Supernova,
                     format!(
@@ -3489,6 +3552,9 @@ impl App {
                         .push(now, theme::CYAN, "Maintenir [Espace] ?", body.clone());
                     self.log(Kind::Info, format!("Maintenir Espace : {body}"));
                 }
+            }
+            DomainEvent::SupernovaCoolingDown { remaining } => {
+                self.toast_nova_cooldown(remaining);
             }
             DomainEvent::SupernovaUnavailable => {
                 self.log(

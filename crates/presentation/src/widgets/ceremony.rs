@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn ceremony_renders_key_and_name() {
         let catalog = domain::Catalog::standard();
-        let def = &catalog.universes[1];
+        let def = &catalog.universes[6];
         let area = Rect::new(0, 0, 100, 30);
         let mut buf = Buffer::empty(area);
         render(&mut buf, area, 3.0, 0.0, def);

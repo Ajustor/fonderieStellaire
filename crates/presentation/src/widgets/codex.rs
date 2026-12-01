@@ -111,6 +111,36 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
         ),
         text,
     ));
+    if snap.crunches > 0 || snap.big_bangs > 0 {
+        let crunch = if snap.crunches >= snap.bigbang_needed {
+            format!("{} (Big Bang possible)", snap.crunches)
+        } else {
+            format!("{} (Big Bang à {})", snap.crunches, snap.bigbang_needed)
+        };
+        out.push((format!(" ✶ Big Crunch : {crunch}"), text));
+        out.push((format!(" ✷ Big Bang : {}", snap.big_bangs), text));
+    }
+    // Clé de l'univers en cours : Big Crunch dans l'univers, Supernovas du cycle.
+    let key = ctx.catalog.universe(snap.universe).filter(|d| {
+        d.key_reward.is_some() && !snap.universes.iter().any(|u| u.id == d.id && u.key)
+    });
+    if let Some(def) = key {
+        let g = def.key_goal;
+        let mut line = format!(
+            " ◇ {} : Big Crunch {}/{}",
+            def.key_name,
+            snap.universe_crunches.min(g.crunches),
+            g.crunches
+        );
+        if g.supernovas > 0 {
+            line.push_str(&format!(
+                " · Supernovas {}/{} en un cycle",
+                snap.supernovas.min(g.supernovas),
+                g.supernovas
+            ));
+        }
+        out.push((line, text));
+    }
     out.push((
         format!(
             " ★ Constellations : {} niv. · Temps de jeu : {}",
@@ -170,8 +200,8 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
         "● Comètes rares : dorée (×77 pendant 7 s), noire (+1 fragment, ou elle te vole).".into(),
         "✶ Big Crunch [K] (15 Supernovas, puis 10) : tout le niveau Supernova repart de zéro contre de la matière noire : production ×2, ×4, ×8… et fragments +25 % par Crunch.".into(),
         "✶ Laboratoire [L] (dès le 1er Big Crunch) : recherches en temps réel, une à la fois, qui avancent même jeu fermé : automatismes, conservation, puissance.".into(),
-        "◎ Univers parallèles [V] (10 Big Crunch) : choisis les règles de chaque cycle au Big Crunch ; atteins leur objectif pour gagner leur Clé (bonus permanent).".into(),
-        "✷ Big Bang [G] (15 Big Crunch) : les Big Crunch repartent de zéro contre des particules primordiales, une par tranche de 5 Big Crunch (production ×10 et +25 % de fragments chacune). Le Laboratoire, les Clés et le Grand Attracteur restent.".into(),
+        "◎ Univers parallèles [V] : 15 univers, faciles, moyens ou difficiles. On en choisit un à chaque Big Bang ; ses règles valent jusqu'au suivant. Atteins son objectif (des Big Crunch dans l'univers, parfois des Supernovas en un cycle) pour gagner sa Clé : petit bonus permanent pour un univers facile, gros pour un difficile.".into(),
+        "✷ Big Bang [G] (10 Big Crunch) : choisis ton univers ; les Big Crunch repartent de zéro contre des particules primordiales, 3 pour 10 Big Crunch (production ×10 et +25 % de fragments chacune). Le Laboratoire, les Clés et le Grand Attracteur restent.".into(),
         "▼ Forge primordiale [G] : des particules pour forger 3 générateurs de fin de jeu, présents dans tous les cycles.".into(),
         "◆ Grand Attracteur [G] : 7 étapes payées en particules et construites en temps réel, même jeu fermé. La dernière clôt l'Acte II.".into(),
         "▸ Carte stellaire [X] (Acte III, après l'éveil du Grand Attracteur) : envoie des flottes explorer des systèmes, en temps réel. Plus un système est dangereux, plus l'expédition est longue et risquée, et plus elle rapporte : production, fragments, hors-ligne, comètes, flottes en plus ou un gros gain immédiat.".into(),

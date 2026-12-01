@@ -764,10 +764,9 @@ fn v0_7_laboratory() {
 
 #[test]
 fn v0_8_portals_universes_and_key_ceremony() {
-    // 10 Big Crunch et 15 Supernovas : le Big Crunch ouvre les portails.
+    // 10 Big Crunch : le Big Bang ouvre les portails.
     let mut save = advanced_save();
     save.crunches = 10;
-    save.supernovas = 15;
     let mut app = app_with(Some(save));
     let mut t = 100.0;
     app.set_time(t);
@@ -775,32 +774,37 @@ fn v0_8_portals_universes_and_key_ceremony() {
     app.update(0.033);
     let _ = render(&mut app, 120, 36);
 
-    app.on_intent(Intent::BigCrunch);
+    // Cosmogonie, Big Bang confirmé : l'écran des univers s'ouvre.
+    app.on_intent(Intent::Cosmos);
+    app.on_intent(Intent::Buy);
+    app.on_intent(Intent::Buy);
     // Les cartes arrivent en vol : on laisse l'animation se poser.
     for _ in 0..30 {
         t += 1.0 / 30.0;
         app.set_time(t);
         let _ = render(&mut app, 120, 36);
     }
-    app.on_intent(Intent::NextPanel); // → Gravité forte
-    for _ in 0..15 {
+    for _ in 0..6 {
+        app.on_intent(Intent::NextPanel); // → Gravité forte
+    }
+    for _ in 0..30 {
         t += 1.0 / 30.0;
         app.set_time(t);
         let _ = render(&mut app, 120, 36);
     }
     let text = render(&mut app, 120, 36);
     println!("{text}");
-    assert!(text.contains("CHOISIS TON UNIVERS"));
+    assert!(text.contains("BIG BANG : CHOISIS TON UNIVERS"), "{text}");
     assert!(text.contains("Gravité forte"));
-    assert!(text.contains("Clé : 25 Supernovas"));
+    assert!(text.contains("Moyen · Clé : 5 Big"), "{text}");
     assert!(
         text.contains('▓') || text.contains('▒'),
         "les vortex sont dessinés"
     );
 
-    // Plongée, puis toute la séquence du Big Crunch, image par image.
+    // Plongée, puis toute la séquence du Big Bang, image par image.
     app.on_intent(Intent::Buy);
-    for i in 0..(7 * 30) {
+    for i in 0..(11 * 30) {
         t += 1.0 / 30.0;
         app.set_time(t);
         app.update(1.0 / 30.0);
@@ -808,8 +812,8 @@ fn v0_8_portals_universes_and_key_ceremony() {
         let _ = render(&mut app, w, h);
     }
     let snap = app.snapshot();
-    assert_eq!(snap.crunches, 11);
-    assert_eq!(snap.universe.index(), 1, "univers : Gravité forte");
+    assert_eq!((snap.big_bangs, snap.crunches), (1, 0));
+    assert_eq!(snap.universe.index(), 6, "univers : Gravité forte");
     let text = render(&mut app, 120, 36);
     assert!(
         text.contains("● Gravité forte"),
@@ -824,7 +828,7 @@ fn v0_8_portals_universes_and_key_ceremony() {
     assert!(text.contains("UNIVERS PARALLÈLES"));
     app.on_intent(Intent::Buy);
     app.update(0.033);
-    assert_eq!(app.snapshot().crunches, 11);
+    assert_eq!(app.snapshot().big_bangs, 1);
     app.on_intent(Intent::Escape);
 }
 
@@ -878,9 +882,9 @@ fn outdated_save_is_wiped_and_the_player_is_told() {
 
 #[test]
 fn v0_9_big_bang_forge_attractor_and_ending() {
-    // 17 Big Crunch : la Cosmogonie propose un Big Bang à +3 particules.
+    // 10 Big Crunch : la Cosmogonie propose un Big Bang à +3 particules.
     let mut save = advanced_save();
-    save.crunches = 17;
+    save.crunches = 10;
     save.lab = vec!["lab_comet_net".into()];
     let mut app = app_with(Some(save));
     let mut t = 100.0;
@@ -906,8 +910,15 @@ fn v0_9_big_bang_forge_attractor_and_ending() {
         "{text}"
     );
     app.on_intent(Intent::Buy);
+    // Écran des univers : on reste dans l'univers d'origine.
+    for _ in 0..30 {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        let _ = render(&mut app, 120, 36);
+    }
+    app.on_intent(Intent::Buy);
     let mut seen_title = false;
-    for i in 0..(9 * 30) {
+    for i in 0..(11 * 30) {
         t += 1.0 / 30.0;
         app.set_time(t);
         app.update(1.0 / 30.0);
@@ -2022,4 +2033,27 @@ fn d_still_demolishes_in_the_megastructures() {
         presentation::nav::ScreenId::Mega,
         "[D] démolit, il n'ouvre pas les Défis"
     );
+}
+
+#[test]
+fn an_automatic_big_crunch_shows_in_the_sky() {
+    let mut save = advanced_save();
+    save.supernovas = 15;
+    save.crunches = 1;
+    save.lab = vec!["lab_autocrunch".into()];
+    let mut app = app_with(Some(save));
+    let mut t = 100.0;
+    app.set_time(t);
+    app.enter_game_now();
+    app.update(0.033);
+    let _ = render(&mut app, 100, 30);
+    let mut seen = false;
+    for _ in 0..45 {
+        t += 1.0 / 30.0;
+        app.set_time(t);
+        app.update(1.0 / 30.0);
+        seen |= render(&mut app, 100, 30).contains("Big Crunch automatique");
+    }
+    assert_eq!(app.snapshot().crunches, 2, "Big Crunch automatique");
+    assert!(seen, "le ciel annonce le Big Crunch automatique");
 }

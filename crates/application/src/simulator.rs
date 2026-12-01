@@ -114,6 +114,8 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
                 let away = (24.0 - h).max(0.0) * 3600.0;
                 s.apply_offline(catalog, away, &mut ev);
                 t += away;
+                // « Bloqué » se mesure en temps de jeu, pas pendant la nuit.
+                last_nova += away;
             }
         }
 
@@ -152,32 +154,30 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
 
         // Supernova dès qu'elle double les fragments.
         let gain = s.fragments_available_with(catalog);
-        if s.challenge.is_none() && gain >= 5.0f64.max(s.fragments) {
+        if s.challenge.is_none() && s.nova_cooldown_left <= 0.0 && gain >= 5.0f64.max(s.fragments) {
             s.supernova(catalog, &mut ev);
             last_nova = t;
         }
 
-        // Big Crunch : après la Clé de l'univers en cours (ou si on stagne).
-        if s.can_big_crunch() {
-            let pending_key = catalog.universe(s.universe).is_some_and(|u| {
-                u.key_reward.is_some() && !s.has_universe_key(u.id) && s.supernovas < u.key_goal
-            });
-            let stuck = t - last_nova > 6.0 * 3600.0;
-            if !pending_key || stuck {
-                let next = catalog
-                    .universes
-                    .iter()
-                    .find(|u| u.key_reward.is_some() && !s.has_universe_key(u.id))
-                    .map(|u| u.id)
-                    .unwrap_or(UniverseId::ORIGIN);
-                s.big_crunch(catalog, next, &mut ev);
-                last_nova = t;
-            }
+        // Big Crunch : sauf s'il ne manque que des Supernovas pour la Clé de
+        // l'univers en cours (ou si on stagne).
+        let stuck = t - last_nova > 6.0 * 3600.0;
+        if s.can_big_crunch(catalog) && (!s.crunch_waits_for_key(catalog) || stuck) {
+            s.big_crunch(catalog, &mut ev);
+            last_nova = t;
         }
 
-        // Big Bang, forges, Grand Attracteur.
-        if s.can_big_bang() {
-            s.big_bang(catalog, &mut ev);
+        // Big Bang une fois la Clé obtenue, vers le prochain univers sans Clé
+        // (du plus facile au plus dur) ; forges, Grand Attracteur.
+        if s.can_big_bang() && (s.missing_key_goal(catalog).is_none() || stuck) {
+            let next = catalog
+                .universes
+                .iter()
+                .find(|u| u.key_reward.is_some() && !s.has_universe_key(u.id))
+                .map(|u| u.id)
+                .unwrap_or(UniverseId::ORIGIN);
+            s.big_bang(catalog, next, &mut ev);
+            last_nova = t;
         }
         for g in catalog.generators.iter().filter(|g| g.is_primordial()) {
             if s.can_forge(catalog, g.id) {

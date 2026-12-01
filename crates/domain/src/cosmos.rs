@@ -39,9 +39,10 @@ pub fn particle_production_for(particles: u32) -> f64 {
     crate::catalog::balance::PARTICLE_PRODUCTION.powi(particles as i32)
 }
 
-/// Particules gagnées par un Big Bang déclenché avec `crunches` Big Crunch.
-pub fn particles_for(crunches: u32, per: u32) -> u32 {
-    crunches / per.max(1)
+/// Particules gagnées par un Big Bang déclenché avec `crunches` Big Crunch :
+/// `per_ten` particules pour 10 Big Crunch, arrondi en dessous.
+pub fn particles_for(crunches: u32, per_ten: u32) -> u32 {
+    crunches * per_ten / 10
 }
 
 #[cfg(test)]
@@ -50,9 +51,9 @@ mod tests {
 
     #[test]
     fn particles_grow_with_crunches() {
-        assert_eq!(particles_for(29, 10), 2);
-        assert_eq!(particles_for(30, 10), 3);
-        assert_eq!(particles_for(45, 10), 4);
-        assert_eq!(particles_for(5, 0), 5, "diviseur nul : sans panique");
+        assert_eq!(particles_for(10, 3), 3);
+        assert_eq!(particles_for(15, 3), 4);
+        assert_eq!(particles_for(20, 3), 6);
+        assert_eq!(particles_for(9, 3), 2);
     }
 }

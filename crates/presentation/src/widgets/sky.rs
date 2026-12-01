@@ -609,6 +609,30 @@ pub fn render(buf: &mut Buffer, area: Rect, ctx: &Ctx, vis: &mut Visuals) {
     }
 }
 
+/// Durée de l'annonce d'un prestige automatique dans le ciel.
+pub const BANNER_LIFE: f64 = 2.5;
+
+/// Annonce d'un prestige automatique, au centre du ciel et par-dessus les
+/// particules (à dessiner après elles).
+pub fn draw_banner(buf: &mut Buffer, area: Rect, vis: &Visuals, now: f64) {
+    let Some((text, born, color)) = vis.sky_banner.as_ref() else {
+        return;
+    };
+    let p = (now - born) / BANNER_LIFE;
+    let inner = super::inner(area);
+    if !(0.0..1.0).contains(&p) || inner.is_empty() {
+        return;
+    }
+    // Plein éclat, puis fondu sur le dernier tiers.
+    let fade = ((p - 0.66) / 0.34).clamp(0.0, 1.0);
+    let c = color.glow(0.3).lerp(Rgb(20, 20, 30), fade * fade);
+    let t = draw::truncate(text, inner.width as usize);
+    let len = t.chars().count() as u16;
+    let x = inner.x + inner.width.saturating_sub(len) / 2;
+    let y = inner.y + inner.height / 2;
+    draw::text(buf, x, y, &t, theme::bold(c), inner.right());
+}
+
 /// Le Grand Attracteur dans le ciel : deux bras en spirale autour d'un cœur
 /// doré, un peu plus grands et plus brillants à chaque étape achevée. L'étape
 /// en chantier se dessine en pointillés qui se remplissent ; une étape achevée

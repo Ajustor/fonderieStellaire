@@ -41,5 +41,5 @@ pub use relic::{RelicDef, RelicEffect, RelicId, RelicSet};
 pub use stardust::Stardust;
 pub use starmap::{StarMap, StarSystem, SystemKind};
 pub use state::GameState;
-pub use universe::{KeyReward, UniverseDef, UniverseId, UniverseRules};
+pub use universe::{KeyGoal, KeyReward, Tier, UniverseDef, UniverseId, UniverseRules};
 pub use upgrade::{Effect, Requirement, UpgradeDef, UpgradeId};

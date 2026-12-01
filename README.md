@@ -181,7 +181,7 @@ débloqués :
 | `E` | Atelier stellaire : bonus permanents payés en fragments |
 | `D` | Défis : un cycle avec contrainte, contre une récompense permanente |
 | `L` | Laboratoire de matière noire (dès le premier Big Crunch) |
-| `V` | Univers parallèles et leurs Clés (après 10 Big Crunch) |
+| `V` | Univers parallèles et leurs Clés (consultation ; le choix se fait au Big Bang) |
 | `G` | Cosmogonie : Big Bang, forge primordiale, Grand Attracteur (après 10 Big Crunch) |
 | `X` | Carte stellaire : expéditions (Acte III) |
 | `R` | Reliques : collection, emplacements et ensembles (Acte III) |
@@ -229,12 +229,15 @@ Majuscules et minuscules sont acceptées.
   fermé : automatismes (Supernova, Constellations, comètes, Big Crunch, Big
   Bang), conservation au Big Crunch, bonus de puissance, et l'**Horloge du
   vide** qui raccourcit de 30 % toutes les attentes en temps réel.
-- **Univers parallèles** (après 10 Big Crunch) : chaque Big Crunch ouvre un
-  écran de portails pour choisir les règles du cycle suivant (Gravité forte,
-  Temps dilaté, Nuée, Désert, Entropie). Atteindre l'objectif d'un univers
-  rapporte sa **Clé**, un bonus permanent.
-- **Big Bang** (15 Big Crunch) : les Big Crunch repartent de zéro contre des
-  particules primordiales, une par tranche de 5 Big Crunch (production ×10, +25 % de fragments chacune).
+- **Univers parallèles** (au Big Bang) : 15 univers en trois niveaux (faciles,
+  moyens, difficiles). Chaque Big Bang ouvre un écran de portails pour choisir
+  les règles valables jusqu'au Big Bang suivant. Atteindre l'objectif d'un
+  univers (des Big Crunch faits dans l'univers, parfois des Supernovas en un
+  cycle) rapporte sa **Clé** : petit bonus permanent pour un univers facile,
+  gros bonus pour un difficile.
+- **Big Bang** (10 Big Crunch) : choisis ton univers ; les Big Crunch repartent
+  de zéro contre des particules primordiales, 3 pour 10 Big Crunch (production
+  ×10, +25 % de fragments chacune).
   Elles servent à forger 3 générateurs primordiaux et à bâtir le **Grand
   Attracteur**, étape par étape et en temps réel. Sa dernière étape clôt
   l'Acte II.
@@ -251,7 +254,7 @@ Majuscules et minuscules sont acceptées.
   jeu, aux conséquences parfois risquées.
 - **Convergence** : carte complète et 16 reliques réunies, 24 h de temps réel
   pour terminer l'Acte III.
-- **Succès** : 81 succès, **+1 %** de production chacun.
+- **Succès** : 83 succès, **+1 %** de production chacun.
 - **Progression** : le pourcentage dans l'en-tête et l'écran `I` indiquent où tu
   en es (générateurs, succès, Atelier, poussière avant le prochain fragment),
   avec le **détail de la production** : chaque multiplicateur et le total.
