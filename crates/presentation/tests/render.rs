@@ -2189,14 +2189,15 @@ fn the_title_screen_invites_to_install_the_android_app() {
     let mut app = app_with(Some(advanced_save()));
     app.set_time(8.0);
     app.update(0.033);
-    // Grand terminal : le QR code sous l'invite.
+    // Grand terminal : le QR code en bas à gauche.
     let text = render(&mut app, 120, 50);
     println!("{text}");
-    assert!(
-        text.contains("Sur Android : Fonderie Stellaire sur le Play Store"),
-        "{text}"
-    );
-    assert!(text.contains('▀'), "QR code dessiné");
+    let caption = text
+        .lines()
+        .position(|l| l.starts_with(" Sur Android : scanne pour le Play Store"))
+        .expect("légende du QR code à gauche");
+    assert!(caption > 25, "en bas de l'écran : ligne {caption}");
+    assert!(text.contains("▸ Appuie sur une touche"), "{text}");
     // Petit terminal : le lien seul, sans panique.
     let text = render(&mut app, 100, 30);
     assert!(text.contains("Sur Android"), "{text}");
