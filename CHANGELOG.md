@@ -1,5 +1,16 @@
 # Journal des versions
 
+## v0.30.2 — Sauvegarde à l'épreuve de l'infini
+
+### Corrections
+- **Sauvegarde perdue** : un nombre devenu infini (production énorme en fin
+  d'Acte II) s'écrivait d'une façon que le jeu ne savait pas relire ; au
+  lancement suivant, la sauvegarde était jugée illisible, mise de côté en
+  `.bak` et une nouvelle partie commençait. Ces nombres sont maintenant
+  enregistrés comme le plus grand nombre possible, et une sauvegarde déjà
+  touchée se relit : `fonderie-stellaire --import` suivi du chemin du `.bak`
+  la reprend.
+
 ## v0.30.1 — QR code en bas à gauche
 
 ### Améliorations
