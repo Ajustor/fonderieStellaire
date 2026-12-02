@@ -1913,7 +1913,7 @@ fn render_leaderboard(
                     buf,
                     x + 1,
                     r.y,
-                    &e.pseudo,
+                    &crate::widgets::leaderboard::pseudo_label(e),
                     theme::bold(color),
                     rx.saturating_sub(1),
                 );

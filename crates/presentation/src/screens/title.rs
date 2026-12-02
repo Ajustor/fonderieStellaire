@@ -37,6 +37,15 @@ pub const LOGO: [&str; 13] = [
 pub const COMPACT_TITLE: &str = "✦ FONDERIE STELLAIRE ✦";
 pub const SUBTITLE: &str = "un idle game cosmique";
 pub const PROMPT: &str = "▸ Appuie sur une touche pour commencer ◂";
+/// Fiche du jeu sur le Play Store (QR code de l'écran titre, sur ordinateur).
+pub const PLAY_STORE_URL: &str = "https://play.google.com/store/apps/details?id=ajustor.fonderie";
+
+/// Modules du QR code du Play Store, calculés une fois.
+fn play_store_qr() -> Option<&'static (usize, Vec<bool>)> {
+    static QR: std::sync::OnceLock<Option<(usize, Vec<bool>)>> = std::sync::OnceLock::new();
+    QR.get_or_init(|| crate::widgets::sync::qr_modules(PLAY_STORE_URL))
+        .as_ref()
+}
 /// Invite de l'écran tactile (Android) : pas de clavier ni de [Q].
 pub const PROMPT_TOUCH: &str = "▸ Touche l'écran pour commencer ◂";
 
@@ -232,7 +241,12 @@ impl TitleScreen {
         } else {
             notice.len() as u16 + 3
         };
-        let total = logo_h + 2 + 2 + offline_h + notice_h + 1 + 3;
+        let mut total = logo_h + 2 + 2 + offline_h + notice_h + 1 + 3;
+        // Place du QR code du Play Store sous l'invite, si l'écran est assez haut.
+        let qr_block = play_store_qr().map_or(0, |(size, _)| (*size as u16).div_ceil(2) + 2);
+        if !self.touch && area.height > total + qr_block {
+            total += qr_block;
+        }
         let mut y = area.y + area.height.saturating_sub(total) / 2;
 
         // Logo qui se décrypte de gauche à droite, puis reflet toutes les ~4 s.
@@ -439,7 +453,53 @@ impl TitleScreen {
                 centered_text(buf, area, y + 1, "[Q] Quitter", theme::GREY, false);
             }
         }
+        if !self.touch && t >= INTRO_END - 0.2 {
+            render_play_store(buf, area, y + 3);
+        }
     }
+}
+
+/// Invitation à installer l'app Android : QR code sous l'invite s'il y a la
+/// place, sinon dans le coin en bas à droite, sinon le lien seul.
+fn render_play_store(buf: &mut Buffer, area: Rect, below: u16) {
+    const CAPTION: &str = "Sur Android : Fonderie Stellaire sur le Play Store";
+    let Some((size, modules)) = play_store_qr() else {
+        return;
+    };
+    let qr_w = *size as u16;
+    let qr_h = (*size as u16).div_ceil(2);
+    let block_h = qr_h + 1;
+    if below + block_h < area.bottom() && qr_w + 2 <= area.width {
+        let x = area.x + (area.width - qr_w) / 2;
+        crate::widgets::sync::draw_qr(buf, x, below + 1, *size, modules);
+        centered_text(buf, area, below, CAPTION, theme::CYAN, false);
+        return;
+    }
+    let corner_w = qr_w.max(CAPTION.chars().count() as u16 / 2 + 2);
+    if area.width >= 72 + 2 * (corner_w + 2) && area.height >= block_h + 2 {
+        let x = area.right().saturating_sub(qr_w + 2);
+        let y = area.bottom().saturating_sub(qr_h + 2);
+        crate::widgets::sync::draw_qr(buf, x, y, *size, modules);
+        let caption = "Sur Android :";
+        draw::text(
+            buf,
+            x,
+            y.saturating_sub(1),
+            caption,
+            theme::fg(theme::CYAN),
+            area.right(),
+        );
+        return;
+    }
+    let line = format!("Sur Android : {PLAY_STORE_URL}");
+    centered_text(
+        buf,
+        area,
+        area.bottom().saturating_sub(1),
+        &line,
+        theme::MUTED,
+        false,
+    );
 }
 
 fn centered_text(buf: &mut Buffer, area: Rect, y: u16, text: &str, color: Rgb, bold: bool) {

@@ -1,5 +1,21 @@
 # Journal des versions
 
+## v0.30.0 — Play Store et fair-play
+
+### Nouveautés
+- **Play Store** : l'app Android y est publiée, avec ses nouveautés en
+  français ; l'écran d'accueil sur ordinateur affiche un QR code vers sa fiche.
+- **Clics automatiques** : cadence impossible, clics réglés comme une horloge
+  ou sans pause pendant des heures font surchauffer la fonderie (récolte
+  manuelle coupée 10 min, puis 1 h, puis 24 h). La touche maintenue n'est pas
+  concernée.
+- **Classement** : un joueur souvent signalé est marqué ⚠, son score divisé
+  par deux s'il récidive (⚠½).
+
+### Améliorations
+- Les ordinateurs reçoivent une version en même temps que le Play Store.
+- L'app Android se met à jour par le Play Store, plus par GitHub.
+
 ## v0.29.0 — Le Cosmos s'éveille
 
 ### Nouveautés

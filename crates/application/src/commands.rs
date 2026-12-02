@@ -35,6 +35,8 @@ pub enum Command {
     StartResearch(LabId),
     /// Met en pause / relance un automatisme du Laboratoire.
     ToggleLab(LabId),
+    /// Clics automatiques détectés par l'interface.
+    ReportBot(domain::BotSignal),
     /// Nouvelle Genèse (après l'Éveil du Cosmos).
     Genesis,
     /// Achète un nœud de l'Arbre de la Genèse.

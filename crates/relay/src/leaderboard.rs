@@ -41,6 +41,12 @@ pub struct Card {
     /// Genèses faites (0 : aucune, ou version antérieure à 0.28).
     #[serde(default)]
     pub genesis: u32,
+    /// Clics automatiques détectés par le jeu : au total, et sur les 7
+    /// derniers jours (0 : aucun, ou version antérieure à 0.30).
+    #[serde(default)]
+    pub bot_flags: u32,
+    #[serde(default)]
+    pub bot_recent: u32,
     pub act: u8,
     pub progress: f64,
     pub total_log: f64,
@@ -203,30 +209,46 @@ pub fn verify(key: &[u8; 32], body: &[u8], sig: Option<&str>) -> bool {
         == 0
 }
 
-/// Ordre du classement général : Genèses, acte, puis Big Bang, Big Crunch,
-/// Supernovas, progression de la collection et enfin poussière récoltée.
-/// Un prestige de plus passe toujours devant : la collection retombe à
-/// chaque Big Crunch (générateurs remis à zéro), elle ne fait que départager.
+/// Signaux de clics automatiques sur 7 jours à partir desquels le joueur est
+/// marqué « suspect » au classement.
+pub const SUSPECT_RECENT: u32 = 3;
+/// … et à partir desquels son score est divisé par deux.
+pub const PENALTY_RECENT: u32 = 6;
+
+pub fn is_suspect(c: &Card) -> bool {
+    c.bot_recent >= SUSPECT_RECENT
+}
+
+pub fn is_penalized(c: &Card) -> bool {
+    c.bot_recent >= PENALTY_RECENT
+}
+
+/// Ordre du classement général : les points (Genèses, acte, Big Bang, Big
+/// Crunch, Supernovas, progression de la collection), puis la poussière
+/// récoltée. Un prestige de plus passe toujours devant : la collection
+/// retombe à chaque Big Crunch, elle ne fait que départager.
 fn rank_cmp(a: &Card, b: &Card) -> std::cmp::Ordering {
-    a.genesis
-        .cmp(&b.genesis)
-        .then(a.act.cmp(&b.act))
-        .then(a.big_bangs.cmp(&b.big_bangs))
-        .then(a.crunches.cmp(&b.crunches))
-        .then(a.supernovas.cmp(&b.supernovas))
-        .then(a.progress.total_cmp(&b.progress))
+    rank_points(a)
+        .total_cmp(&rank_points(b))
         .then(a.total_log.total_cmp(&b.total_log))
 }
 
-/// Points affichés, dans le même ordre que le classement : Genèse
-/// 100 000 000 000, Big Bang 1 000 000,
-/// Big Crunch 10 000, Supernova 100 (99 au plus), progression jusqu'à 99.
+/// Points du classement : Genèse 1 000 000 000 000, acte 10 000 000 000,
+/// Big Bang 1 000 000, Big Crunch 10 000 (99 au plus), Supernova 100 (99 au
+/// plus), progression jusqu'à 99. Divisés par deux pour un joueur dont les
+/// clics automatiques sont trop fréquents.
 pub fn rank_points(c: &Card) -> f64 {
-    1e11 * f64::from(c.genesis)
-        + 1e6 * f64::from(c.big_bangs)
-        + 1e4 * f64::from(c.crunches)
+    let points = 1e12 * f64::from(c.genesis)
+        + 1e10 * f64::from(c.act)
+        + 1e6 * f64::from(c.big_bangs.min(9_999))
+        + 1e4 * f64::from(c.crunches.min(99))
         + 100.0 * f64::from(c.supernovas.min(99))
-        + (c.progress * 99.0).round()
+        + (c.progress.clamp(0.0, 1.0) * 99.0).round();
+    if is_penalized(c) {
+        points / 2.0
+    } else {
+        points
+    }
 }
 
 /// Clé de développement : celle d'une compilation locale du jeu.
@@ -468,6 +490,8 @@ impl Board {
                 "achievements": c.map_or(0, |c| c.achievements),
                 "play_time": c.map_or(0.0, |c| c.play_time),
                 "points": c.map_or(0.0, rank_points).round(),
+                "suspect": c.is_some_and(is_suspect),
+                "penalized": c.is_some_and(is_penalized),
                 "platform": c.map_or("", |c| c.platform.as_str()),
                 "score": e.map(|e| e.score),
             })
@@ -533,6 +557,8 @@ mod tests {
     pub fn card(act: u8, progress: f64, play_time: f64) -> Card {
         Card {
             genesis: 0,
+            bot_flags: 0,
+            bot_recent: 0,
             act,
             progress,
             total_log: 12.0,
@@ -758,7 +784,13 @@ mod tests {
             .collect();
         assert_eq!(
             points,
-            [100_000_000_300.0, 1_000_310.0, 30_541.0, 30_541.0, 20_148.0]
+            [
+                1_010_000_000_300.0,
+                20_001_000_310.0,
+                20_000_030_541.0,
+                20_000_030_541.0,
+                20_000_020_148.0
+            ]
         );
         // Sans Genèse, l'acte passe avant le reste.
         b.claim("d", "joueur-d", NOW).unwrap();
@@ -767,6 +799,32 @@ mod tests {
         assert_eq!(g["entries"][0]["pseudo"], "joueur-g");
         let g = b.standings(BoardKind::General, NOW / 86_400, 2, None);
         assert_eq!(g["entries"][1]["pseudo"], "joueur-d");
+        let _ = fs::remove_dir_all(&b.dir);
+    }
+
+    #[test]
+    fn auto_clickers_are_marked_then_halved() {
+        let mut b = Board::load(dir("bots"));
+        let honest = card(2, 0.3, 100_000.0);
+        let mut suspect = card(2, 0.3, 100_000.0);
+        suspect.bot_recent = SUSPECT_RECENT;
+        // Le tricheur assidu a deux fois plus de Big Crunch, mais son score
+        // est divisé par deux : il passe derrière.
+        let mut cheater = card(2, 0.3, 100_000.0);
+        cheater.crunches = 50;
+        cheater.bot_recent = PENALTY_RECENT;
+        for (id, c) in [("h", honest), ("s", suspect), ("c", cheater)] {
+            b.claim(id, &format!("joueur-{id}"), NOW).unwrap();
+            b.submit(id, c, NOW).unwrap();
+        }
+        let g = b.standings(BoardKind::General, NOW / 86_400, 10, None);
+        let rows = g["entries"].as_array().unwrap();
+        let by = |name: &str| rows.iter().find(|e| e["pseudo"] == name).unwrap();
+        assert_eq!(by("joueur-h")["suspect"], false);
+        assert_eq!(by("joueur-s")["suspect"], true);
+        assert_eq!(by("joueur-s")["penalized"], false);
+        assert_eq!(by("joueur-c")["penalized"], true);
+        assert_eq!(rows.last().unwrap()["pseudo"], "joueur-c");
         let _ = fs::remove_dir_all(&b.dir);
     }
 

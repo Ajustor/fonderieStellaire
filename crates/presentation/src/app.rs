@@ -166,6 +166,10 @@ pub struct App {
     pub(crate) sync_timer: f64,
     /// Partie plus avancée reçue d'un autre appareil, reprise dès que possible.
     pub(crate) sync_pending: Option<Box<RemoteSave>>,
+    /// Surveillance des clics manuels (auto-clickers, scripts), et dernier
+    /// rappel de la surchauffe.
+    clicks: domain::ClickMonitor,
+    overheat_toast_at: f64,
     /// Le joueur attend le résultat d'une action (lier, délier) : erreurs en toast.
     pub(crate) sync_user: bool,
     /// Classement en ligne (joueurs synchronisés avec un pseudo).
@@ -224,6 +228,8 @@ impl App {
             sync: SyncService::disabled(),
             sync_timer: 0.0,
             sync_pending: None,
+            clicks: domain::ClickMonitor::new(),
+            overheat_toast_at: f64::NEG_INFINITY,
             sync_user: false,
             leaderboard: LeaderboardService::disabled(),
             lb_timer: 0.0,
@@ -1499,7 +1505,13 @@ impl App {
             return;
         }
         match intent {
-            Intent::Harvest => self.command(Command::Harvest),
+            Intent::Harvest => {
+                let t = self.start.elapsed().as_secs_f64();
+                if let Some(signal) = self.clicks.click(t) {
+                    self.command(Command::ReportBot(signal));
+                }
+                self.command(Command::Harvest)
+            }
             Intent::HarvestHeld => {
                 self.harvest_held_until = now + 0.3;
                 self.command(Command::HarvestHeld)
@@ -3164,6 +3176,32 @@ impl App {
                     format!("✦ Genèse {genesis}"),
                     format!("+{sparks_gained} Étincelles : l'Arbre de la Genèse t'attend dans la Cosmogonie"),
                 );
+            }
+            DomainEvent::BotSuspected { signal, overheat } => {
+                let msg = format!(
+                    "Clics automatiques détectés ({}) : récolte manuelle coupée pendant {}",
+                    signal.label(),
+                    fmt::duration(overheat)
+                );
+                self.log(Kind::Error, format!("⚠ La fonderie surchauffe. {msg}"));
+                self.toasts
+                    .push(now, theme::RED, "⚠ La fonderie surchauffe", msg);
+                self.overheat_toast_at = now;
+            }
+            DomainEvent::Overheated { remaining } => {
+                // Un rappel de temps en temps, pas à chaque clic.
+                if now - self.overheat_toast_at > 5.0 {
+                    self.overheat_toast_at = now;
+                    self.toasts.push(
+                        now,
+                        theme::RED,
+                        "⚠ La fonderie surchauffe",
+                        format!(
+                            "Récolte manuelle coupée encore {} (clics automatiques détectés)",
+                            fmt::duration(remaining.ceil())
+                        ),
+                    );
+                }
             }
             DomainEvent::GenesisUnavailable => {
                 self.toasts.push(

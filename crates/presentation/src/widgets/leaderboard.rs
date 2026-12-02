@@ -91,6 +91,18 @@ pub fn board_name(board: Board) -> &'static str {
     }
 }
 
+/// Pseudo, marqué « ⚠ » pour un joueur soupçonné de clics automatiques
+/// (« ⚠½ » : score divisé par deux).
+pub fn pseudo_label(e: &Entry) -> String {
+    if e.penalized {
+        format!("⚠½ {}", e.pseudo)
+    } else if e.suspect {
+        format!("⚠ {}", e.pseudo)
+    } else {
+        e.pseudo.clone()
+    }
+}
+
 /// Acte en chiffres romains (5 : Cosmos éveillé).
 pub fn act_name(act: u8) -> &'static str {
     match act {
@@ -192,7 +204,7 @@ fn draw_entry(buf: &mut Buffer, inner: Rect, y: u16, e: &Entry, board: Board) {
         buf,
         x + 2,
         y,
-        &e.pseudo,
+        &pseudo_label(e),
         theme::bold(pseudo_color),
         rx.saturating_sub(1),
     );

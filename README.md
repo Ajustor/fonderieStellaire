@@ -271,6 +271,12 @@ Majuscules et minuscules sont acceptées.
 - **Progression** : le pourcentage dans l'en-tête et l'écran `I` indiquent où tu
   en es (générateurs, succès, Atelier, poussière avant le prochain fragment),
   avec le **détail de la production** : chaque multiplicateur et le total.
+- **Clics automatiques** : le jeu surveille les appuis de récolte (pas la
+  récolte continue). Cadence impossible (plus de 20 clics/s), clics réglés
+  comme une horloge ou sans pause pendant 2 h : la fonderie **surchauffe** et
+  la récolte manuelle est coupée 10 min, puis 1 h, puis 24 h si cela se répète
+  dans la semaine. Au classement, 3 signaux en 7 jours marquent le joueur ⚠,
+  6 divisent son score par deux (⚠½).
 - **Hors-ligne** : ta fonderie produit à 50 % pendant ton absence (12 h max).
   Avec l'achat automatique et la Supernova automatique, les 8 premières heures
   d'absence se jouent (achats, Supernovas, Big Crunch…).
@@ -289,12 +295,12 @@ titre (`v0.9.0 · à jour`), et un message apparaît dans le journal.
   existe (pour Docker : `docker pull`).
 - Hors-ligne : rien ne se passe, le jeu démarre normalement.
 - `fonderie-stellaire --version` affiche la version installée.
-- Android installé par l'APK de GitHub : au lancement, une fenêtre annonce la
-  nouvelle version et propose de **télécharger l'APK** (puis de l'ouvrir pour
-  l'installer : la partie est conservée) ; *Plus* → *Sauver* → la ligne de la
-  version la rouvre. Installé depuis le Play Store : c'est lui qui met le jeu
-  à jour, et cet avis ne s'affiche jamais. Pour le retirer complètement :
-  `apkUpdates=false` dans `android/gradle.properties`.
+- Android : le jeu s'installe et se met à jour par le **Play Store**
+  ([Fonderie Stellaire](https://play.google.com/store/apps/details?id=ajustor.fonderie)) ;
+  l'écran titre de la version ordinateur affiche aussi un QR code vers la
+  fiche. L'APK reste jointe aux releases pour une installation à la main, mais
+  le jeu ne propose plus de mise à jour par GitHub (`apkUpdates=false` dans
+  `android/gradle.properties`).
 
 ## Sauvegarde
 
@@ -438,7 +444,10 @@ cd android && ./gradlew testReleaseUnitTest assembleDebug  # NDK + cargo-ndk req
   Linux, Windows et macOS, et build de l'image Docker.
 - **`.github/workflows/android.yml`** — à chaque push sur `master` et sur les
   pull requests : tests, APK et AAB signés, contrôle des pages de 16 Ko ; sur
-  un tag `v*`, APK joint à la release et AAB envoyé sur le Play Store.
+  un tag `v*`, APK joint à la release, AAB publié **en production** sur le
+  Play Store avec les nouveautés du CHANGELOG en français
+  (`android/tools/whatsnew.py`, 500 caractères au plus), puis publication de
+  la release GitHub.
 - **`.github/workflows/release.yml`** — en poussant un tag de version :
 
   ```sh
@@ -447,7 +456,10 @@ cd android && ./gradlew testReleaseUnitTest assembleDebug  # NDK + cargo-ndk req
   ```
 
   le workflow teste, compile les binaires Windows et Linux, crée la GitHub
-  Release avec les archives et leurs sommes SHA-256, et publie l'image sur
+  Release **en brouillon** avec les archives et leurs sommes SHA-256 (les
+  ordinateurs ne la voient qu'une fois publiée par `android.yml`, après
+  l'envoi au Play Store ; si l'envoi échoue, elle reste en brouillon, à
+  publier à la main), et publie l'image sur
   `ghcr.io/ajustor/fonderiestellaire` (tags `0.1.0`, `0.1`, `latest`).
 
 > Après la première publication, le paquet `ghcr.io` est **privé** par défaut :

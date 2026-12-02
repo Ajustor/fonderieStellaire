@@ -2183,3 +2183,47 @@ fn the_awakening_plays_the_finale_then_invites_to_the_genesis() {
         "la Genèse est sélectionnée :\n{text}"
     );
 }
+
+#[test]
+fn the_title_screen_invites_to_install_the_android_app() {
+    let mut app = app_with(Some(advanced_save()));
+    app.set_time(8.0);
+    app.update(0.033);
+    // Grand terminal : le QR code sous l'invite.
+    let text = render(&mut app, 120, 50);
+    println!("{text}");
+    assert!(
+        text.contains("Sur Android : Fonderie Stellaire sur le Play Store"),
+        "{text}"
+    );
+    assert!(text.contains('▀'), "QR code dessiné");
+    // Petit terminal : le lien seul, sans panique.
+    let text = render(&mut app, 100, 30);
+    assert!(text.contains("Sur Android"), "{text}");
+}
+
+#[test]
+fn an_auto_clicker_is_noted_but_a_human_is_not() {
+    let mut app = game_app();
+    // Un humain : quelques dizaines de clics irréguliers.
+    for i in 0..60 {
+        app.on_intent(Intent::Harvest);
+        std::thread::sleep(std::time::Duration::from_millis(30 + (i * 37 % 50)));
+    }
+    assert_eq!(app.snapshot().bot_flags, 0);
+    // Un auto-clicker : 150 clics collés les uns aux autres (> 20/s).
+    for _ in 0..150 {
+        app.on_intent(Intent::Harvest);
+    }
+    app.update(0.033);
+    let snap = app.snapshot();
+    assert!(snap.bot_flags >= 1);
+    assert!(snap.overheat_left > 0.0, "la fonderie surchauffe");
+    let before = snap.stardust;
+    app.on_intent(Intent::Harvest);
+    app.update(0.0);
+    assert_eq!(app.snapshot().stardust, before, "récolte manuelle coupée");
+    app.set_time(200.0);
+    let text = render(&mut app, 120, 36);
+    assert!(text.contains("La fonderie surchauffe"), "{text}");
+}
