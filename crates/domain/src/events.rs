@@ -272,6 +272,10 @@ pub enum DomainEvent {
         seconds: f64,
         amount: f64,
     },
+    /// Clics automatiques détectés (auto-clicker, script).
+    BotSuspected {
+        signal: crate::antibot::BotSignal,
+    },
     /// Nouvelle Genèse : la partie repart de zéro.
     Genesis {
         genesis: u32,

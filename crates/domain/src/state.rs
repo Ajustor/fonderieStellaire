@@ -1,6 +1,7 @@
 //! `GameState` : l'agrégat racine et toutes les règles qui le modifient.
 
 use crate::achievement::{AchievementContext, AchievementId};
+use crate::antibot::BotSignal;
 use crate::catalog::balance::{
     BIGBANG_CRUNCHES, CRUNCH_FRAGMENTS, CRUNCH_PRODUCTION, CRUNCH_SUPERNOVAS,
     CRUNCH_SUPERNOVAS_AGAIN, HOLD_HARVEST_INTERVAL, LAB_UNLOCK_CRUNCHES, OFFLINE_CAP_SECS,
@@ -205,6 +206,10 @@ pub struct GameState {
     pub genesis_best: Option<f64>,
     /// Carte, reliques et Clés de la partie précédente.
     pub archive: GenesisArchive,
+    /// Clics automatiques détectés (auto-clickers, scripts) : nombre de
+    /// signaux et dernier instant de jeu (pour une sanction qui s'efface).
+    pub bot_flags: u32,
+    pub bot_last: f64,
     autobuy_timer: f64,
     achievement_timer: f64,
     /// `play_time` de la dernière récolte « touche maintenue » acceptée.
@@ -294,6 +299,8 @@ impl GameState {
             genesis_total_start: 0.0,
             genesis_best: None,
             archive: GenesisArchive::default(),
+            bot_flags: 0,
+            bot_last: 0.0,
             autobuy_timer: 0.0,
             achievement_timer: 0.0,
             last_hold_harvest: f64::NEG_INFINITY,
@@ -1554,6 +1561,13 @@ impl GameState {
                 _ => {}
             }
         }
+    }
+
+    /// Clics automatiques détectés par l'interface : on les note.
+    pub fn report_bot(&mut self, signal: BotSignal, events: &mut Vec<DomainEvent>) {
+        self.bot_flags = self.bot_flags.saturating_add(1);
+        self.bot_last = self.play_time;
+        events.push(DomainEvent::BotSuspected { signal });
     }
 
     /// Les automatismes tournent-ils pendant l'absence ? (achat automatique

@@ -324,6 +324,8 @@ pub struct GameSnapshot {
     /// possible maintenant, multiplicateur de production, nœuds de l'Arbre,
     /// début de la partie en cours (temps de jeu), meilleure partie.
     pub genesis: u32,
+    /// Clics automatiques détectés.
+    pub bot_flags: u32,
     pub sparks: u32,
     pub sparks_available: u32,
     pub genesis_available: bool,

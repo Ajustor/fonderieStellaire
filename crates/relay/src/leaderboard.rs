@@ -41,6 +41,10 @@ pub struct Card {
     /// Genèses faites (0 : aucune, ou version antérieure à 0.28).
     #[serde(default)]
     pub genesis: u32,
+    /// Clics automatiques détectés par le jeu (0 : aucun, ou version
+    /// antérieure à 0.30).
+    #[serde(default)]
+    pub bot_flags: u32,
     pub act: u8,
     pub progress: f64,
     pub total_log: f64,
@@ -533,6 +537,7 @@ mod tests {
     pub fn card(act: u8, progress: f64, play_time: f64) -> Card {
         Card {
             genesis: 0,
+            bot_flags: 0,
             act,
             progress,
             total_log: 12.0,

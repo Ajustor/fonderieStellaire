@@ -137,6 +137,9 @@ pub struct SaveData {
     pub archive_relics: Vec<(String, u8)>,
     pub archive_shards: u32,
     pub archive_keys: Vec<String>,
+    /// Clics automatiques détectés et dernier instant de jeu.
+    pub bot_flags: u32,
+    pub bot_last: f64,
     /// Éveil du Cosmos : secondes restantes (0 : aucun), achevé.
     pub awakening_left: f64,
     pub awakened: bool,
@@ -365,6 +368,8 @@ impl SaveData {
                 })
                 .collect(),
             archive_shards: state.archive.shards,
+            bot_flags: state.bot_flags,
+            bot_last: state.bot_last,
             archive_keys: catalog
                 .universes
                 .iter()
@@ -569,6 +574,12 @@ impl SaveData {
             }
         }
         s.archive.shards = self.archive_shards;
+        s.bot_flags = self.bot_flags;
+        s.bot_last = if self.bot_last.is_finite() {
+            self.bot_last.clamp(0.0, self.play_time.max(0.0))
+        } else {
+            0.0
+        };
         s.archive.keys = vec![false; catalog.universes.len()];
         for key in &self.archive_keys {
             if let Some(id) = catalog.universe_by_key(key) {
@@ -688,6 +699,7 @@ mod tests {
         st.sparks = 17;
         st.genesis_tree[1] = true;
         st.genesis_best = Some(99.0);
+        st.bot_flags = 3;
         st.archive.map_seed = 5;
         st.archive.explored = vec![true, false, true];
         st.archive.relics = vec![None, Some(2)];
@@ -704,6 +716,7 @@ mod tests {
         assert_eq!((back.genesis, back.sparks), (2, 17));
         assert!(back.genesis_tree[1] && !back.genesis_tree[0]);
         assert_eq!(back.genesis_best, Some(99.0));
+        assert_eq!(back.bot_flags, 3);
         assert_eq!(back.archive.map_seed, 5);
         assert!(back.archive.explored[2] && !back.archive.explored[1]);
         assert_eq!(back.archive.relics[1], Some(2));

@@ -4,6 +4,7 @@
 //! le temps écoulé (`dt`) et les tirages aléatoires arrivent en paramètre.
 
 pub mod achievement;
+pub mod antibot;
 pub mod catalog;
 pub mod challenge;
 pub mod comet;
@@ -27,6 +28,7 @@ pub mod universe;
 pub mod upgrade;
 
 pub use achievement::{AchievementCondition, AchievementContext, AchievementDef, AchievementId};
+pub use antibot::{BotSignal, ClickMonitor};
 pub use catalog::Catalog;
 pub use challenge::{ChallengeDef, ChallengeId, ChallengeReward, Restriction};
 pub use comet::{CometKind, CometReward, CometState};
