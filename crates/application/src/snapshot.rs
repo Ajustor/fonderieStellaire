@@ -161,6 +161,8 @@ pub struct LabView {
     pub id: LabId,
     pub done: bool,
     pub paused: bool,
+    /// Automatisme qu'on peut mettre en pause.
+    pub toggleable: bool,
     /// Peut être lancée maintenant.
     pub available: bool,
     /// Son prérequis n'est pas encore terminé.
@@ -316,6 +318,9 @@ pub struct GameSnapshot {
     pub constellation_levels: u32,
     pub autobuy_unlocked: bool,
     pub autobuy: bool,
+    pub autobuy_upgrades: bool,
+    /// L'univers en cours interdit les automatismes (« Silence »).
+    pub automation_suspended: bool,
     pub next_upgrade: Option<NextUpgradeView>,
     pub progress: ProgressView,
     /// Big Bang et particules primordiales.

@@ -1118,3 +1118,37 @@ fn the_finale_ends_on_two_buttons_on_the_phone() {
     app.touch_up(col as u16 + 2, row as u16);
     assert!(!app.in_sequence(), "retour au jeu");
 }
+
+#[test]
+fn automations_page_toggles_each_one_separately() {
+    let save = SaveData {
+        perks: vec!["perk_auto".into()],
+        autobuy: true,
+        ..advanced_save()
+    };
+    let mut app = mobile_app(Some(save));
+    app.mobile_select_tab(Tab::Upgrade);
+    settle(&mut app, 44, 43);
+    let auto = app
+        .mobile_hits()
+        .into_iter()
+        .filter(|(_, h)| matches!(h, Hit::SubTab(_)))
+        .map(|(r, _)| r)
+        .next_back()
+        .expect("sous-onglet Auto");
+    tap(&mut app, auto);
+    let screen = settle(&mut app, 44, 43);
+    println!("{screen}");
+    assert!(screen.contains("Achat des générateurs"));
+    assert!(screen.contains("Achat des améliorations"));
+    assert!(!screen.contains("○ pause"), "les deux actifs");
+    // Pause des améliorations seules.
+    let r = find(&app, |h| *h == Hit::ToggleAutomation(1)).expect("interrupteur");
+    tap(&mut app, r);
+    let screen = settle(&mut app, 44, 43);
+    println!("{screen}");
+    assert_eq!(screen.matches("○ pause").count(), 1, "{screen}");
+    for (r, hit) in app.mobile_hits() {
+        assert!(r.right() <= 44 && r.bottom() <= 43, "{hit:?} {r:?}");
+    }
+}

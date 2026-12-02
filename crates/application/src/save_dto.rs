@@ -46,8 +46,11 @@ pub struct SaveData {
     /// Identifiants texte des améliorations de l'Atelier achetées.
     pub perks: Vec<String>,
     pub fragments_spent: f64,
-    /// Automate d'achat activé.
+    /// Automate d'achat activé (générateurs).
     pub autobuy: bool,
+    /// Achat automatique des améliorations (absent des anciennes
+    /// sauvegardes : il suit alors `autobuy`, comme avant).
+    pub autobuy_upgrades: Option<bool>,
     /// Niveaux de Constellations (clé texte, niveau).
     pub constellations: Vec<(String, u32)>,
     /// Défi en cours (clé texte, vide sinon) et `play_time` de son lancement.
@@ -195,6 +198,7 @@ impl SaveData {
                 .collect(),
             fragments_spent: state.fragments_spent,
             autobuy: state.autobuy,
+            autobuy_upgrades: Some(state.autobuy_upgrades),
             constellations: catalog
                 .constellations
                 .iter()
@@ -423,6 +427,7 @@ impl SaveData {
         }
         s.fragments_spent = self.fragments_spent;
         s.autobuy = self.autobuy;
+        s.autobuy_upgrades = self.autobuy_upgrades.unwrap_or(self.autobuy);
         for (key, level) in &self.constellations {
             if let Some(id) = catalog.constellation_by_key(key) {
                 s.constellations[id.index()] = *level;
@@ -673,6 +678,28 @@ mod tests {
         assert_eq!(s.owned.len(), 15);
         assert_eq!(s.stardust.value(), 0.0);
         assert!(s.upgrades.iter().all(|&u| !u));
+    }
+
+    #[test]
+    fn upgrade_autobuy_is_saved_and_old_saves_follow_the_automaton() {
+        let c = Catalog::standard();
+        let mut st = GameState::new(&c);
+        let auto = c.perks.iter().position(|p| p.key == "perk_auto").unwrap();
+        st.perks[auto] = true;
+        st.autobuy = true;
+        st.autobuy_upgrades = false;
+        let dto = SaveData::from_state(&st, &c, 0, false);
+        let back = dto.to_state(&c);
+        assert!(back.autobuy && !back.autobuy_upgrades);
+        // Ancienne sauvegarde : un seul interrupteur pour les deux.
+        for on in [true, false] {
+            let old = SaveData {
+                autobuy: on,
+                autobuy_upgrades: None,
+                ..dto.clone()
+            };
+            assert_eq!(old.to_state(&c).autobuy_upgrades, on);
+        }
     }
 
     #[test]

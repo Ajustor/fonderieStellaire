@@ -57,6 +57,8 @@ pub enum Intent {
     Daily,
     /// `T` : activer / arrêter l'automate.
     ToggleAuto,
+    /// `U` : Automatismes (chacun activé ou en pause).
+    Automation,
     /// `PgUp` / `PgDn` : remonter / redescendre dans le journal.
     JournalUp,
     JournalDown,
@@ -205,6 +207,7 @@ pub fn map_key(key: &KeyEvent) -> Option<Intent> {
             'z' => Intent::Event,
             'b' => Intent::Megastructures,
             't' => Intent::ToggleAuto,
+            'u' => Intent::Automation,
             // « Oui » dans une confirmation, Options dans la fonderie.
             'o' => Intent::Yes,
             'j' => Intent::Daily,

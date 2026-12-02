@@ -147,6 +147,9 @@ pub fn render(
     if let Some(popup) = ui.lab {
         lab::render(buf, screen_area, ctx, &popup, ui.lab_sel);
     }
+    if let Some(popup) = ui.automation {
+        crate::widgets::automation::render(buf, screen_area, ctx, &popup, ui.automation_sel);
+    }
     if let Some(popup) = ui.cosmos {
         cosmos::render(
             buf,

@@ -890,6 +890,11 @@ impl App {
                         self.ui.lab = None;
                     }
                 }
+                if let Some(a) = self.ui.automation {
+                    if a.is_closed(now) {
+                        self.ui.automation = None;
+                    }
+                }
                 if let Some(c) = self.ui.cosmos {
                     if c.is_closed(now) {
                         self.ui.cosmos = None;
@@ -1428,6 +1433,26 @@ impl App {
             }
             return;
         }
+        if let Some(popup) = self.ui.automation {
+            if popup.closing_at.is_none() {
+                let count = self.automation_items().len();
+                match intent {
+                    Intent::Up => self.ui.automation_sel = self.ui.automation_sel.saturating_sub(1),
+                    Intent::Down => {
+                        self.ui.automation_sel =
+                            (self.ui.automation_sel + 1).min(count.saturating_sub(1))
+                    }
+                    Intent::Buy | Intent::Yes => self.toggle_automation(self.ui.automation_sel),
+                    Intent::Automation | Intent::Escape | Intent::No | Intent::Quit => {
+                        if let Some(a) = self.ui.automation.as_mut() {
+                            a.closing_at = Some(now);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            return;
+        }
         if let Some(popup) = self.ui.lab {
             if popup.closing_at.is_none() {
                 let count = self.snap.lab.len();
@@ -1677,6 +1702,21 @@ impl App {
                     );
                 }
             }
+            Intent::Automation => {
+                if crate::widgets::automation::unlocked(&self.snap) {
+                    self.ui.automation = Some(Popup {
+                        opened_at: now,
+                        closing_at: None,
+                    });
+                } else {
+                    self.toasts.push(
+                        now,
+                        theme::GREY,
+                        "Automatismes",
+                        "Aucun pour l'instant : l'Atelier vend l'Automate après une Supernova",
+                    );
+                }
+            }
             Intent::Lab => {
                 if self.snap.lab_unlocked {
                     self.ui.lab = Some(Popup {
@@ -1825,6 +1865,18 @@ impl App {
             .challenge(id)
             .map(|c| c.name)
             .unwrap_or("?")
+    }
+
+    /// Automatismes débloqués (écran U et page mobile).
+    pub(crate) fn automation_items(&self) -> Vec<crate::widgets::automation::AutoItem> {
+        crate::widgets::automation::items(&self.snap, self.service.catalog())
+    }
+
+    /// Active ou met en pause l'automatisme n° `index` de la liste.
+    pub(crate) fn toggle_automation(&mut self, index: usize) {
+        if let Some(item) = self.automation_items().get(index) {
+            self.command(item.toggle);
+        }
     }
 
     /// Entrée dans le Laboratoire : lance la recherche, ou met en pause / relance.
@@ -3014,6 +3066,14 @@ impl App {
                 };
                 self.log(Kind::Info, msg);
             }
+            DomainEvent::AutoBuyUpgradesChanged { enabled } => {
+                let msg = if enabled {
+                    "Achat automatique des améliorations activé"
+                } else {
+                    "Achat automatique des améliorations en pause"
+                };
+                self.log(Kind::Info, msg);
+            }
             DomainEvent::ConstellationUpgraded {
                 constellation,
                 level,
@@ -3431,6 +3491,7 @@ impl App {
                 // On l'ouvre tout de suite si rien d'autre n'occupe l'écran.
                 let busy = self.ui.shop.is_some()
                     || self.ui.lab.is_some()
+                    || self.ui.automation.is_some()
                     || self.ui.cosmos.is_some()
                     || self.ui.relics.is_some()
                     || self.ui.options.is_some()

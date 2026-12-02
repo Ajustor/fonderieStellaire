@@ -23,6 +23,8 @@ pub enum Command {
     BuyPerk(PerkId),
     /// Active / arrête l'automate d'achat.
     ToggleAutoBuy,
+    /// Active / arrête l'achat automatique des améliorations.
+    ToggleAutoBuyUpgrades,
     /// Un niveau de Constellation.
     BuyConstellation(ConstellationId),
     /// Lance un Défi (relance le cycle).

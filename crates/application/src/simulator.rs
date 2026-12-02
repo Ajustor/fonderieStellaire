@@ -169,6 +169,7 @@ pub fn simulate(catalog: &Catalog, cfg: &SimConfig, mut progress: impl FnMut(f64
         // (il fait aussi tourner les automatismes pendant l'absence).
         if !s.autobuy && s.autobuy_unlocked(catalog) {
             s.autobuy = true;
+            s.autobuy_upgrades = true;
         }
 
         // Laboratoire : la recherche la moins chère disponible.

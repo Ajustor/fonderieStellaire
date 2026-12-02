@@ -69,6 +69,9 @@ pub struct Ui {
     /// Laboratoire (touche L) et sa sélection.
     pub lab: Option<Popup>,
     pub lab_sel: usize,
+    /// Automatismes (touche U) et sa sélection.
+    pub automation: Option<Popup>,
+    pub automation_sel: usize,
     /// Défi du jour (touche J).
     pub daily: Option<Popup>,
     /// Mégastructures (touche B) et case visée.
