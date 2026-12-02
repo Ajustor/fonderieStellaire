@@ -14,6 +14,33 @@
   en pause tout en laissant l'achat des générateurs tourner (et inversement).
   [T] et le bouton « Auto » des Usines gardent la main sur les générateurs.
 
+### Améliorations
+- **Classement en ligne** : la colonne « Points » (un grand nombre opaque)
+  laisse place aux prestiges en clair, par exemple « 17 Big Bang · 1 Big
+  Crunch · 9 Supernovas ». L'ordre du classement ne change pas.
+
+## v0.30.3 — Particules sous contrôle
+
+### Équilibrage
+- **Particules primordiales** : chacune multiplie toujours la production par
+  10 jusqu'à 40, puis de moins en moins (×9 pour la 41e, ×3,3 pour la 50e,
+  ×1,2 pour la 140e). Sans ce frein, les Big Bang s'enchaînaient toutes les
+  quelques minutes après le Cœur de superamas et la production devenait
+  infinie vers la fin de l'Acte II (simulation : 63e Big Bang, 39 h de jeu).
+  Elle plafonne désormais autour de 10¹⁴⁰, même après plusieurs Genèses ; les
+  actes arrivent au même moment.
+
+## v0.30.2 — Sauvegarde à l'épreuve de l'infini
+
+### Corrections
+- **Sauvegarde perdue** : un nombre devenu infini (production énorme en fin
+  d'Acte II) s'écrivait d'une façon que le jeu ne savait pas relire ; au
+  lancement suivant, la sauvegarde était jugée illisible, mise de côté en
+  `.bak` et une nouvelle partie commençait. Ces nombres sont maintenant
+  enregistrés comme le plus grand nombre possible, et une sauvegarde déjà
+  touchée se relit : `fonderie-stellaire --import` suivi du chemin du `.bak`
+  la reprend.
+
 ## v0.30.1 — QR code en bas à gauche
 
 ### Améliorations
