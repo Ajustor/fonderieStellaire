@@ -1,5 +1,11 @@
 # Journal des versions
 
+## v0.30.1 — QR code en bas à gauche
+
+### Améliorations
+- Écran d'accueil sur ordinateur : le QR code du Play Store s'affiche en bas à
+  gauche, sans cacher le titre ni l'invite.
+
 ## v0.30.0 — Play Store et fair-play
 
 ### Nouveautés
