@@ -52,6 +52,11 @@ pub mod balance {
     /// ×100, ×1 000…) : un Big Bang à 10 Big Crunch (3 particules) rend ×1 000
     /// contre ×2¹⁰ perdus : il ne coûte presque rien en production.
     pub const PARTICLE_PRODUCTION: f64 = 10.0;
+    /// Au-delà de ce nombre de particules, chacune rapporte de moins en moins
+    /// (l'exposant croît en logarithme) : sans ce frein, les Big Bang
+    /// s'enchaînaient toutes les quelques minutes en fin d'Acte II et la
+    /// production dépassait le plus grand nombre représentable.
+    pub const PARTICLE_KNEE: u32 = 40;
     /// Chaque particule primordiale ajoute +25 % de fragments.
     pub const PARTICLE_FRAGMENTS: f64 = 0.25;
     /// Plafond du temps hors-ligne pris en compte (12 h).
