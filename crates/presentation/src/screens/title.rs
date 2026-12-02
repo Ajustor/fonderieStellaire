@@ -244,7 +244,7 @@ impl TitleScreen {
         let mut total = logo_h + 2 + 2 + offline_h + notice_h + 1 + 3;
         // Place du QR code du Play Store sous l'invite, si l'écran est assez haut.
         let qr_block = play_store_qr().map_or(0, |(size, _)| (*size as u16).div_ceil(2) + 2);
-        if !self.touch && area.height >= total + qr_block + 1 {
+        if !self.touch && area.height > total + qr_block {
             total += qr_block;
         }
         let mut y = area.y + area.height.saturating_sub(total) / 2;
