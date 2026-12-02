@@ -271,6 +271,12 @@ Majuscules et minuscules sont acceptées.
 - **Progression** : le pourcentage dans l'en-tête et l'écran `I` indiquent où tu
   en es (générateurs, succès, Atelier, poussière avant le prochain fragment),
   avec le **détail de la production** : chaque multiplicateur et le total.
+- **Clics automatiques** : le jeu surveille les appuis de récolte (pas la
+  récolte continue). Cadence impossible (plus de 20 clics/s), clics réglés
+  comme une horloge ou sans pause pendant 2 h : la fonderie **surchauffe** et
+  la récolte manuelle est coupée 10 min, puis 1 h, puis 24 h si cela se répète
+  dans la semaine. Au classement, 3 signaux en 7 jours marquent le joueur ⚠,
+  6 divisent son score par deux (⚠½).
 - **Hors-ligne** : ta fonderie produit à 50 % pendant ton absence (12 h max).
   Avec l'achat automatique et la Supernova automatique, les 8 premières heures
   d'absence se jouent (achats, Supernovas, Big Crunch…).

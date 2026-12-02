@@ -275,6 +275,12 @@ pub enum DomainEvent {
     /// Clics automatiques détectés (auto-clicker, script).
     BotSuspected {
         signal: crate::antibot::BotSignal,
+        /// Surchauffe imposée (secondes).
+        overheat: f64,
+    },
+    /// Récolte manuelle refusée : la fonderie surchauffe.
+    Overheated {
+        remaining: f64,
     },
     /// Nouvelle Genèse : la partie repart de zéro.
     Genesis {

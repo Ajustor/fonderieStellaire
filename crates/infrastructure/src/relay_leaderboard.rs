@@ -42,6 +42,7 @@ struct LocalState {
 struct CardJson<'a> {
     genesis: u32,
     bot_flags: u32,
+    bot_recent: u32,
     act: u8,
     progress: f64,
     total_log: f64,
@@ -69,6 +70,8 @@ struct EntryJson {
     rank: u32,
     pseudo: String,
     me: bool,
+    suspect: bool,
+    penalized: bool,
     genesis: u32,
     act: u8,
     progress: f64,
@@ -96,6 +99,8 @@ impl From<EntryJson> for Entry {
             rank: e.rank,
             pseudo: e.pseudo,
             me: e.me,
+            suspect: e.suspect,
+            penalized: e.penalized,
             genesis: e.genesis,
             act: e.act,
             progress: e.progress,
@@ -115,6 +120,7 @@ pub fn card_json(card: &ScoreCard) -> Vec<u8> {
     let json = CardJson {
         genesis: card.genesis,
         bot_flags: card.bot_flags,
+        bot_recent: card.bot_recent,
         act: card.act,
         progress: card.progress,
         total_log: card.total_log,
@@ -458,6 +464,7 @@ mod tests {
         let card = ScoreCard {
             genesis: 0,
             bot_flags: 0,
+            bot_recent: 0,
             act: 2,
             progress: 0.5,
             total_log: 9.0,

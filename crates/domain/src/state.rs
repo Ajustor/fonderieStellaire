@@ -207,9 +207,11 @@ pub struct GameState {
     /// Carte, reliques et Clés de la partie précédente.
     pub archive: GenesisArchive,
     /// Clics automatiques détectés (auto-clickers, scripts) : nombre de
-    /// signaux et dernier instant de jeu (pour une sanction qui s'efface).
+    /// signaux, instants (secondes Unix) des plus récents, et surchauffe en
+    /// cours (secondes de récolte manuelle encore coupée).
     pub bot_flags: u32,
-    pub bot_last: f64,
+    pub bot_times: Vec<u64>,
+    pub overheat_left: f64,
     autobuy_timer: f64,
     achievement_timer: f64,
     /// `play_time` de la dernière récolte « touche maintenue » acceptée.
@@ -300,7 +302,8 @@ impl GameState {
             genesis_best: None,
             archive: GenesisArchive::default(),
             bot_flags: 0,
-            bot_last: 0.0,
+            bot_times: Vec::new(),
+            overheat_left: 0.0,
             autobuy_timer: 0.0,
             achievement_timer: 0.0,
             last_hold_harvest: f64::NEG_INFINITY,
@@ -950,6 +953,12 @@ impl GameState {
 
     /// Récolte manuelle.
     pub fn harvest(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
+        if self.overheat_left > 0.0 {
+            events.push(DomainEvent::Overheated {
+                remaining: self.overheat_left,
+            });
+            return;
+        }
         if self.active_restriction(catalog) == Some(Restriction::NoClick) {
             events.push(DomainEvent::ChallengeBlocked {
                 restriction: Restriction::NoClick,
@@ -970,7 +979,9 @@ impl GameState {
     /// lent), les récoltes dues sont rattrapées : exactement 10 par seconde
     /// quelle que soit la machine.
     pub fn harvest_held(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
-        if self.active_restriction(catalog) == Some(Restriction::NoClick) {
+        if self.active_restriction(catalog) == Some(Restriction::NoClick)
+            || self.overheat_left > 0.0
+        {
             return;
         }
         if !economy::hold_harvest_unlocked(catalog, self) {
@@ -1135,6 +1146,7 @@ impl GameState {
         }
 
         self.nova_cooldown_left = (self.nova_cooldown_left - dt).max(0.0);
+        self.overheat_left = (self.overheat_left - dt).max(0.0);
         let automation = !self.rules(catalog).no_automation;
         if self.autobuy && automation {
             self.autobuy_timer += dt;
@@ -1303,6 +1315,7 @@ impl GameState {
             return;
         }
         self.nova_cooldown_left = (self.nova_cooldown_left - elapsed_secs).max(0.0);
+        self.overheat_left = (self.overheat_left - elapsed_secs).max(0.0);
         // Les recherches et le Grand Attracteur avancent en temps réel, même jeu fermé.
         self.advance_research(catalog, elapsed_secs, events);
         self.advance_attractor(catalog, elapsed_secs, events);
@@ -1563,11 +1576,28 @@ impl GameState {
         }
     }
 
-    /// Clics automatiques détectés par l'interface : on les note.
-    pub fn report_bot(&mut self, signal: BotSignal, events: &mut Vec<DomainEvent>) {
+    /// Clics automatiques détectés par l'interface (`now` : secondes Unix) :
+    /// on les note, et la fonderie surchauffe (récolte manuelle coupée).
+    pub fn report_bot(&mut self, signal: BotSignal, now: u64, events: &mut Vec<DomainEvent>) {
         self.bot_flags = self.bot_flags.saturating_add(1);
-        self.bot_last = self.play_time;
-        events.push(DomainEvent::BotSuspected { signal });
+        self.bot_times.push(now);
+        if self.bot_times.len() > 32 {
+            self.bot_times.remove(0);
+        }
+        let overheat = crate::antibot::overheat_for(self.bot_recent(now) as usize);
+        self.overheat_left = self.overheat_left.max(overheat);
+        events.push(DomainEvent::BotSuspected {
+            signal,
+            overheat: self.overheat_left,
+        });
+    }
+
+    /// Signaux de clics automatiques des 7 derniers jours.
+    pub fn bot_recent(&self, now: u64) -> u32 {
+        self.bot_times
+            .iter()
+            .filter(|&&t| t <= now && now - t <= crate::antibot::RECENT_SECS)
+            .count() as u32
     }
 
     /// Les automatismes tournent-ils pendant l'absence ? (achat automatique
@@ -4493,6 +4523,31 @@ mod tests {
         assert_eq!(s.map_seed, 11);
         assert!(s.explored[2]);
         assert_eq!((s.relics[5], s.shards), (Some(3), 4));
+    }
+
+    #[test]
+    fn auto_clickers_overheat_the_foundry_longer_each_time() {
+        let (c, mut s, mut ev) = setup();
+        let day = 86_400;
+        s.report_bot(BotSignal::TooRegular, 10 * day, &mut ev);
+        assert_eq!(s.overheat_left, 600.0, "1er signal : 10 min");
+        // Récolte manuelle refusée pendant la surchauffe.
+        let before = s.stardust.value();
+        ev.clear();
+        s.harvest(&c, &mut ev);
+        assert_eq!(s.stardust.value(), before);
+        assert!(matches!(ev.last(), Some(DomainEvent::Overheated { .. })));
+        s.tick(&c, 601.0, 0.5, &mut ev);
+        s.harvest(&c, &mut ev);
+        assert!(s.stardust.value() > before, "la surchauffe est passée");
+        s.report_bot(BotSignal::TooFast, 11 * day, &mut ev);
+        assert_eq!(s.overheat_left, 3600.0, "2e signal en 7 jours : 1 h");
+        s.report_bot(BotSignal::TooFast, 12 * day, &mut ev);
+        assert_eq!(s.overheat_left, 86_400.0, "3e : 24 h");
+        assert_eq!(s.bot_recent(12 * day), 3);
+        // Les signaux s'effacent au bout de 7 jours.
+        assert_eq!(s.bot_recent(30 * day), 0);
+        assert_eq!(s.bot_flags, 3);
     }
 
     #[test]

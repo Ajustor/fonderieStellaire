@@ -2216,5 +2216,14 @@ fn an_auto_clicker_is_noted_but_a_human_is_not() {
         app.on_intent(Intent::Harvest);
     }
     app.update(0.033);
-    assert!(app.snapshot().bot_flags >= 1);
+    let snap = app.snapshot();
+    assert!(snap.bot_flags >= 1);
+    assert!(snap.overheat_left > 0.0, "la fonderie surchauffe");
+    let before = snap.stardust;
+    app.on_intent(Intent::Harvest);
+    app.update(0.0);
+    assert_eq!(app.snapshot().stardust, before, "récolte manuelle coupée");
+    app.set_time(200.0);
+    let text = render(&mut app, 120, 36);
+    assert!(text.contains("La fonderie surchauffe"), "{text}");
 }

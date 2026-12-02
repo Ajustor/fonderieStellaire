@@ -5,7 +5,8 @@ Usage : whatsnew.py CHANGELOG.md v0.29.0 > whatsnew-fr-FR
 
 Le Play Store veut du texte brut de 500 caractères au plus : titres de
 section en clair, puces « • », gras et code retirés, lignes de suite
-recollées ; si c'est trop long, on coupe à la dernière puce entière.
+recollées ; une puce trop longue est réduite à sa première phrase, ou
+laissée de côté si même ainsi elle ne tient pas.
 """
 
 import re
@@ -46,13 +47,20 @@ def plain(lines: list[str]) -> list[str]:
     return out
 
 
+def first_sentence(item: str) -> str:
+    """« • Titre : phrase un. Phrase deux. » → « • Titre : phrase un. »"""
+    cut = item.find(". ")
+    return item[: cut + 1] if cut > 0 else item
+
+
 def fit(items: list[str], limit: int = LIMIT) -> str:
     text = ""
     for item in items:
-        candidate = f"{text}\n{item}" if text else item
-        if len(candidate) > limit:
-            break
-        text = candidate
+        for version in (item, first_sentence(item)):
+            candidate = f"{text}\n{version}" if text else version
+            if len(candidate) <= limit:
+                text = candidate
+                break
     if not text and items:
         text = items[0][: limit - 1] + "…"
     # Un titre de section seul en fin de texte ne sert à rien.

@@ -153,7 +153,7 @@
         + `<td class="num hide-sm">${Math.round(e.points || 0).toLocaleString("fr-FR")}</td>`;
     return `<tr class="${cls}">
       <td class="rank">${e.rank}</td>
-      <td class="pseudo">${esc(e.pseudo)} <span class="platform">${e.platform === "android" ? "📱" : "⌨"}</span></td>
+      <td class="pseudo">${e.penalized ? '<span title="Clics automatiques trop fréquents : score divisé par deux">⚠½</span> ' : e.suspect ? '<span title="Clics automatiques détectés">⚠</span> ' : ''}${esc(e.pseudo)} <span class="platform">${e.platform === "android" ? "📱" : "⌨"}</span></td>
       ${main}
       <td class="num hide-sm">${big(e.total_log)}</td>
       <td class="num hide-sm">${duration(e.play_time)}</td>

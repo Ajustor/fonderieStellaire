@@ -110,7 +110,8 @@ struct SaveFile {
     archive_shards: u32,
     archive_keys: Vec<String>,
     bot_flags: u32,
-    bot_last: f64,
+    bot_times: Vec<u64>,
+    overheat_left: f64,
     awakening_left: f64,
     awakened: bool,
 }
@@ -207,7 +208,8 @@ impl From<&SaveData> for SaveFile {
             archive_shards: d.archive_shards,
             archive_keys: d.archive_keys.clone(),
             bot_flags: d.bot_flags,
-            bot_last: d.bot_last,
+            bot_times: d.bot_times.clone(),
+            overheat_left: d.overheat_left,
             awakening_left: d.awakening_left,
             awakened: d.awakened,
         }
@@ -306,7 +308,8 @@ impl From<SaveFile> for SaveData {
             archive_shards: f.archive_shards,
             archive_keys: f.archive_keys,
             bot_flags: f.bot_flags,
-            bot_last: f.bot_last,
+            bot_times: f.bot_times,
+            overheat_left: f.overheat_left,
             awakening_left: f.awakening_left,
             awakened: f.awakened,
         }

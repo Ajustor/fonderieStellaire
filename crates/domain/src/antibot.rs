@@ -25,6 +25,18 @@ pub const ENDURANCE_GAP: f64 = 30.0;
 /// Durée d'une série de clics sans pause qui trahit un script (secondes).
 pub const ENDURANCE_SECS: f64 = 2.0 * 3600.0;
 
+/// Période sur laquelle on compte les signaux récents (secondes).
+pub const RECENT_SECS: u64 = 7 * 86_400;
+/// Surchauffe (récolte manuelle coupée) selon les signaux des 7 derniers
+/// jours, celui-ci compris : 10 min, puis 1 h, puis 24 h.
+pub fn overheat_for(recent: usize) -> f64 {
+    match recent {
+        0 | 1 => 10.0 * 60.0,
+        2 => 3600.0,
+        _ => 24.0 * 3600.0,
+    }
+}
+
 /// Ce qui a trahi le bot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BotSignal {

@@ -137,9 +137,11 @@ pub struct SaveData {
     pub archive_relics: Vec<(String, u8)>,
     pub archive_shards: u32,
     pub archive_keys: Vec<String>,
-    /// Clics automatiques détectés et dernier instant de jeu.
+    /// Clics automatiques détectés : total, instants récents (Unix),
+    /// surchauffe en cours (secondes).
     pub bot_flags: u32,
-    pub bot_last: f64,
+    pub bot_times: Vec<u64>,
+    pub overheat_left: f64,
     /// Éveil du Cosmos : secondes restantes (0 : aucun), achevé.
     pub awakening_left: f64,
     pub awakened: bool,
@@ -369,7 +371,8 @@ impl SaveData {
                 .collect(),
             archive_shards: state.archive.shards,
             bot_flags: state.bot_flags,
-            bot_last: state.bot_last,
+            bot_times: state.bot_times.clone(),
+            overheat_left: state.overheat_left,
             archive_keys: catalog
                 .universes
                 .iter()
@@ -575,8 +578,16 @@ impl SaveData {
         }
         s.archive.shards = self.archive_shards;
         s.bot_flags = self.bot_flags;
-        s.bot_last = if self.bot_last.is_finite() {
-            self.bot_last.clamp(0.0, self.play_time.max(0.0))
+        s.bot_times = self
+            .bot_times
+            .iter()
+            .rev()
+            .take(32)
+            .rev()
+            .copied()
+            .collect();
+        s.overheat_left = if self.overheat_left.is_finite() {
+            self.overheat_left.clamp(0.0, 24.0 * 3600.0)
         } else {
             0.0
         };
@@ -700,6 +711,8 @@ mod tests {
         st.genesis_tree[1] = true;
         st.genesis_best = Some(99.0);
         st.bot_flags = 3;
+        st.bot_times = vec![10, 20];
+        st.overheat_left = 600.0;
         st.archive.map_seed = 5;
         st.archive.explored = vec![true, false, true];
         st.archive.relics = vec![None, Some(2)];
@@ -717,6 +730,8 @@ mod tests {
         assert!(back.genesis_tree[1] && !back.genesis_tree[0]);
         assert_eq!(back.genesis_best, Some(99.0));
         assert_eq!(back.bot_flags, 3);
+        assert_eq!(back.bot_times, [10, 20]);
+        assert_eq!(back.overheat_left, 600.0);
         assert_eq!(back.archive.map_seed, 5);
         assert!(back.archive.explored[2] && !back.archive.explored[1]);
         assert_eq!(back.archive.relics[1], Some(2));

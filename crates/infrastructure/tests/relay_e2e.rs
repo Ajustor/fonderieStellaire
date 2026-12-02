@@ -88,6 +88,7 @@ fn leaderboard_through_a_real_relay() {
     let card = ScoreCard {
         genesis: 0,
         bot_flags: 0,
+        bot_recent: 0,
         act: 1,
         progress: 0.3,
         total_log: 8.0,

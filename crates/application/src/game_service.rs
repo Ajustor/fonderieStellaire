@@ -371,7 +371,10 @@ impl GameService {
             Command::ToggleLab(id) => self.state.toggle_lab(&self.catalog, id, &mut ev),
             Command::BigBang(next) => self.state.big_bang(&self.catalog, next, &mut ev),
             Command::Genesis => self.state.genesis(&self.catalog, &mut ev),
-            Command::ReportBot(signal) => self.state.report_bot(signal, &mut ev),
+            Command::ReportBot(signal) => {
+                let now = self.clock.now_unix_secs();
+                self.state.report_bot(signal, now, &mut ev)
+            }
             Command::BuyGenesisNode(id) => self.state.buy_genesis_node(&self.catalog, id, &mut ev),
             Command::Forge(id) => self.state.forge(&self.catalog, id, &mut ev),
             Command::BuildAttractor => self.state.build_attractor(&self.catalog, &mut ev),
@@ -674,6 +677,8 @@ impl GameService {
         snap.big_bangs = st.big_bangs;
         snap.genesis = st.genesis;
         snap.bot_flags = st.bot_flags;
+        snap.bot_recent = st.bot_recent(self.clock.now_unix_secs());
+        snap.overheat_left = st.overheat_left;
         snap.sparks = st.sparks;
         snap.sparks_available = st.sparks_available();
         snap.genesis_available = st.can_genesis();

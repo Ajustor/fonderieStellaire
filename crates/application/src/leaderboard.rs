@@ -23,8 +23,9 @@ use crate::snapshot::GameSnapshot;
 pub struct ScoreCard {
     /// Genèses faites (passe avant tout le reste).
     pub genesis: u32,
-    /// Clics automatiques détectés sur cette partie.
+    /// Clics automatiques détectés sur cette partie : au total, sur 7 jours.
     pub bot_flags: u32,
+    pub bot_recent: u32,
     /// 1 à 4 ; 5 une fois l'Acte IV terminé.
     pub act: u8,
     /// Complétion globale (0 → 1).
@@ -68,6 +69,7 @@ pub fn score_card(
     ScoreCard {
         genesis: snap.genesis,
         bot_flags: snap.bot_flags,
+        bot_recent: snap.bot_recent,
         act: act_of(snap),
         progress: snap.progress.completion.clamp(0.0, 1.0),
         total_log: snap.total_all.max(1.0).log10(),
@@ -97,6 +99,9 @@ pub struct Entry {
     pub rank: u32,
     pub pseudo: String,
     pub me: bool,
+    /// Clics automatiques fréquents (marqué), trop fréquents (score ÷ 2).
+    pub suspect: bool,
+    pub penalized: bool,
     pub genesis: u32,
     pub act: u8,
     pub progress: f64,
