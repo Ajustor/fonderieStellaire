@@ -2183,3 +2183,21 @@ fn the_awakening_plays_the_finale_then_invites_to_the_genesis() {
         "la Genèse est sélectionnée :\n{text}"
     );
 }
+
+#[test]
+fn the_title_screen_invites_to_install_the_android_app() {
+    let mut app = app_with(Some(advanced_save()));
+    app.set_time(8.0);
+    app.update(0.033);
+    // Grand terminal : le QR code sous l'invite.
+    let text = render(&mut app, 120, 50);
+    println!("{text}");
+    assert!(
+        text.contains("Sur Android : Fonderie Stellaire sur le Play Store"),
+        "{text}"
+    );
+    assert!(text.contains('▀'), "QR code dessiné");
+    // Petit terminal : le lien seul, sans panique.
+    let text = render(&mut app, 100, 30);
+    assert!(text.contains("Sur Android"), "{text}");
+}

@@ -81,7 +81,7 @@ pub fn qr_modules(text: &str) -> Option<(usize, Vec<bool>)> {
 
 /// Dessine le QR code en demi-blocs (deux modules par cellule), clair sur sombre
 /// inversé : les lecteurs veulent des modules sombres sur fond clair.
-fn draw_qr(buf: &mut Buffer, x: u16, y: u16, size: usize, modules: &[bool]) {
+pub(crate) fn draw_qr(buf: &mut Buffer, x: u16, y: u16, size: usize, modules: &[bool]) {
     let color = |dark: bool| if dark { theme::BLACK } else { theme::WHITE };
     for row in 0..size.div_ceil(2) {
         for col in 0..size {

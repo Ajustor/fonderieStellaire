@@ -2,8 +2,11 @@ name: android
 
 # Compile l'application Android (APK + AAB signés) :
 #  - à chaque push sur master ou chore/android, et sur les pull requests : artefacts ;
-#  - sur un tag v* : APK attaché à la GitHub Release, AAB envoyé sur le Play Store
-#    (piste interne) si le secret PLAY_SERVICE_ACCOUNT_JSON est défini.
+#  - sur un tag v* : APK attaché à la GitHub Release (créée en brouillon par
+#    release.yml), AAB publié en production sur le Play Store si le secret
+#    PLAY_SERVICE_ACCOUNT_JSON est défini, avec les nouveautés du CHANGELOG en
+#    français ; la release GitHub n'est publiée qu'ensuite : les ordinateurs se
+#    mettent à jour en même temps que le Play Store reçoit la version.
 
 on:
   push:
@@ -117,12 +120,29 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: echo "enabled=$([ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - name: Play Store (piste interne)
+      - name: Nouveautés pour le Play Store (section du CHANGELOG, en français)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.play.outputs.enabled == 'true'
+        run: |
+          mkdir -p whatsnew
+          python3 android/tools/whatsnew.py CHANGELOG.md "$GITHUB_REF_NAME" > whatsnew/whatsnew-fr-FR
+          cat whatsnew/whatsnew-fr-FR
+
+      - name: Play Store (production)
         if: startsWith(github.ref, 'refs/tags/v') && steps.play.outputs.enabled == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ajustor.fonderie
           releaseFiles: dist/fonderie-stellaire.aab
-          track: internal
+          track: production
           status: completed
+          whatsNewDirectory: whatsnew
+
+      # Le Play Store a accepté la version : les ordinateurs peuvent la voir.
+      # (Si l'envoi échoue, le job s'arrête avant : la release reste en
+      # brouillon, à publier à la main.)
+      - name: Publication de la GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
