@@ -482,7 +482,7 @@ fn qr_corner(area: Rect, content_h: u16) -> Option<Rect> {
     }
     let r = Rect::new(area.x + 1, area.bottom() - h - 1, w, h);
     let content_left = area.x + area.width.saturating_sub(CONTENT_W) / 2;
-    let beside = r.right() + 1 <= content_left;
+    let beside = r.right() < content_left;
     let below = area.height >= content_h + h + 2;
     (beside || below).then_some(r)
 }
