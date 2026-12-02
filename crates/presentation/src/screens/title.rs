@@ -241,13 +241,21 @@ impl TitleScreen {
         } else {
             notice.len() as u16 + 3
         };
-        let mut total = logo_h + 2 + 2 + offline_h + notice_h + 1 + 3;
-        // Place du QR code du Play Store sous l'invite, si l'écran est assez haut.
-        let qr_block = play_store_qr().map_or(0, |(size, _)| (*size as u16).div_ceil(2) + 2);
-        if !self.touch && area.height > total + qr_block {
-            total += qr_block;
-        }
+        let total = logo_h + 2 + 2 + offline_h + notice_h + 1 + 3;
         let mut y = area.y + area.height.saturating_sub(total) / 2;
+        // QR code du Play Store en bas à gauche : s'il chevauche le contenu
+        // centré, celui-ci remonte ; sans la place, le lien seul.
+        let qr = if self.touch {
+            None
+        } else {
+            qr_corner(area, total)
+        };
+        if let Some(r) = qr {
+            let content_left = area.x + area.width.saturating_sub(CONTENT_W) / 2;
+            if r.right() + 1 > content_left && y + total + 1 > r.y {
+                y = r.y.saturating_sub(total + 1).max(area.y);
+            }
+        }
 
         // Logo qui se décrypte de gauche à droite, puis reflet toutes les ~4 s.
         let (logo_rect, rows): (Rect, &[&str]) = if big_logo {
@@ -454,52 +462,58 @@ impl TitleScreen {
             }
         }
         if !self.touch && t >= INTRO_END - 0.2 {
-            render_play_store(buf, area, y + 3);
+            render_play_store(buf, area, qr);
         }
     }
 }
 
-/// Invitation à installer l'app Android : QR code sous l'invite s'il y a la
-/// place, sinon dans le coin en bas à droite, sinon le lien seul.
-fn render_play_store(buf: &mut Buffer, area: Rect, below: u16) {
-    const CAPTION: &str = "Sur Android : Fonderie Stellaire sur le Play Store";
-    let Some((size, modules)) = play_store_qr() else {
-        return;
-    };
-    let qr_w = *size as u16;
-    let qr_h = (*size as u16).div_ceil(2);
-    let block_h = qr_h + 1;
-    if below + block_h < area.bottom() && qr_w + 2 <= area.width {
-        let x = area.x + (area.width - qr_w) / 2;
-        crate::widgets::sync::draw_qr(buf, x, below + 1, *size, modules);
-        centered_text(buf, area, below, CAPTION, theme::CYAN, false);
-        return;
+/// Largeur du contenu centré de l'écran titre (logo, statistiques, invite).
+const CONTENT_W: u16 = 76;
+const QR_CAPTION: &str = "Sur Android : scanne pour le Play Store";
+
+/// Place du QR code (légende comprise) en bas à gauche, si l'écran la permet
+/// sans recouvrir le contenu centré (quitte à le remonter).
+fn qr_corner(area: Rect, content_h: u16) -> Option<Rect> {
+    let (size, _) = play_store_qr()?;
+    let w = (*size as u16).max(QR_CAPTION.chars().count() as u16);
+    let h = (*size as u16).div_ceil(2) + 1;
+    if area.width < w + 2 || area.height < h + 2 {
+        return None;
     }
-    let corner_w = qr_w.max(CAPTION.chars().count() as u16 / 2 + 2);
-    if area.width >= 72 + 2 * (corner_w + 2) && area.height >= block_h + 2 {
-        let x = area.right().saturating_sub(qr_w + 2);
-        let y = area.bottom().saturating_sub(qr_h + 2);
-        crate::widgets::sync::draw_qr(buf, x, y, *size, modules);
-        let caption = "Sur Android :";
-        draw::text(
-            buf,
-            x,
-            y.saturating_sub(1),
-            caption,
-            theme::fg(theme::CYAN),
-            area.right(),
-        );
-        return;
+    let r = Rect::new(area.x + 1, area.bottom() - h - 1, w, h);
+    let content_left = area.x + area.width.saturating_sub(CONTENT_W) / 2;
+    let beside = r.right() < content_left;
+    let below = area.height >= content_h + h + 2;
+    (beside || below).then_some(r)
+}
+
+/// Invitation à installer l'app Android : QR code en bas à gauche, sinon le
+/// lien seul en bas de l'écran.
+fn render_play_store(buf: &mut Buffer, area: Rect, corner: Option<Rect>) {
+    match (corner, play_store_qr()) {
+        (Some(r), Some((size, modules))) => {
+            draw::text(
+                buf,
+                r.x,
+                r.y,
+                QR_CAPTION,
+                theme::fg(theme::CYAN),
+                area.right(),
+            );
+            crate::widgets::sync::draw_qr(buf, r.x, r.y + 1, *size, modules);
+        }
+        _ => {
+            let line = format!("Sur Android : {PLAY_STORE_URL}");
+            centered_text(
+                buf,
+                area,
+                area.bottom().saturating_sub(1),
+                &line,
+                theme::MUTED,
+                false,
+            );
+        }
     }
-    let line = format!("Sur Android : {PLAY_STORE_URL}");
-    centered_text(
-        buf,
-        area,
-        area.bottom().saturating_sub(1),
-        &line,
-        theme::MUTED,
-        false,
-    );
 }
 
 fn centered_text(buf: &mut Buffer, area: Rect, y: u16, text: &str, color: Rgb, bold: bool) {
