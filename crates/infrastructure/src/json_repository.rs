@@ -487,6 +487,16 @@ pub enum DecodeError {
 pub fn encode_save(data: &SaveData) -> Result<String, RepositoryError> {
     let json = serde_json::to_string(&SaveFile::from(data))
         .map_err(|e| RepositoryError(format!("sérialisation impossible : {e}")))?;
+    // Un nombre infini (ou NaN) s'écrit `null`, que serde_json refuse ensuite
+    // de relire : la sauvegarde serait perdue. On écrit le texte réparé.
+    let json = match parse_save_file(&json) {
+        Some((_, repaired)) => repaired,
+        None => {
+            return Err(RepositoryError(
+                "sérialisation impossible : sauvegarde non relisible".into(),
+            ))
+        }
+    };
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
@@ -502,9 +512,49 @@ pub fn decode_save(text: &str) -> Result<SaveData, DecodeError> {
         Err(CryptoError::NotEncrypted) => text.to_string(),
         Err(CryptoError::Tampered) => return Err(DecodeError::Tampered),
     };
-    serde_json::from_str::<SaveFile>(&json)
-        .map(Into::into)
-        .map_err(|_| DecodeError::Unreadable)
+    parse_save_file(&json)
+        .map(|(file, _)| file.into())
+        .ok_or(DecodeError::Unreadable)
+}
+
+/// Nombre écrit à la place d'un `null` : un nombre devenu infini à la
+/// sauvegarde (le domaine le ramène à une valeur saine au chargement).
+const NULL_NUMBER: &str = "1.7976931348623157e308";
+
+/// Lit le JSON d'une sauvegarde. Un `null` là où un nombre est attendu (nombre
+/// infini ou NaN écrit par serde_json) est remplacé par le plus grand nombre
+/// représentable, puis la lecture recommence. Renvoie aussi le texte réparé.
+fn parse_save_file(json: &str) -> Option<(SaveFile, String)> {
+    let mut text = json.to_string();
+    // Au plus un essai par `null` du texte d'origine.
+    for _ in 0..=json.matches("null").count() {
+        match serde_json::from_str::<SaveFile>(&text) {
+            Ok(file) => return Some((file, text)),
+            Err(e) if e.to_string().starts_with("invalid type: null") => {
+                let at = null_before(&text, e.line(), e.column())?;
+                text.replace_range(at..at + 4, NULL_NUMBER);
+            }
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
+/// Position du `null` signalé par serde_json (ligne, colonne en octets,
+/// pointant sur le dernier caractère lu).
+fn null_before(text: &str, line: usize, column: usize) -> Option<usize> {
+    let start: usize = text
+        .split_inclusive('\n')
+        .take(line.saturating_sub(1))
+        .map(str::len)
+        .sum();
+    let end = (start + column).min(text.len());
+    let window_start = end.saturating_sub(8).max(start);
+    text.as_bytes()
+        .get(window_start..end)?
+        .windows(4)
+        .rposition(|w| w == b"null")
+        .map(|i| window_start + i)
 }
 
 #[cfg(test)]
@@ -681,5 +731,42 @@ mod tests {
         }
         assert!(!repo.path().exists());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_infinite_number_does_not_lose_the_save() {
+        let (dir, repo) = temp_repo("infini");
+        let data = SaveData {
+            version: application::SAVE_VERSION,
+            stardust: f64::INFINITY,
+            total_all: f64::NAN,
+            clicks: 9,
+            ..SaveData::default()
+        };
+        repo.save(&data).unwrap();
+        match repo.load().unwrap() {
+            LoadOutcome::Loaded(d) => {
+                assert_eq!(d.clicks, 9);
+                assert_eq!(d.stardust, f64::MAX);
+                assert_eq!(d.total_all, f64::MAX);
+            }
+            other => panic!("{other:?}"),
+        }
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_save_already_written_with_null_numbers_is_repaired() {
+        // Écrite par une version d'avant la réparation : `null` dans le JSON,
+        // après un texte non ASCII (colonnes comptées en octets).
+        let json =
+            r#"{"version":1,"upgrades":["é✹ ★"],"stardust":null,"clicks":5,"total_all":null}"#;
+        let data = decode_save(&save_crypto::encode(json, 7)).unwrap();
+        assert_eq!(data.clicks, 5);
+        assert_eq!(data.stardust, f64::MAX);
+        assert_eq!(data.total_all, f64::MAX);
+        // Un JSON cassé pour une autre raison reste illisible.
+        let broken = save_crypto::encode(r#"{"clicks":"cinq"}"#, 7);
+        assert!(matches!(decode_save(&broken), Err(DecodeError::Unreadable)));
     }
 }
