@@ -157,10 +157,12 @@ presentation/src/
 │                   help_bar, toast, modal, codex (Infos), shop (Atelier,
 │                   Constellations), options, challenges, lab, portals,
 │                   cosmos (Cosmogonie), starmap, relics, event, ceremony,
-│                   mega, daily, sync, leaderboard, nav (onglets, menu, aide)
+│                   mega, daily, sync, leaderboard, nav (onglets, menu, aide),
+│                   automation (Automatismes, liste partagée avec le mobile)
 ├── mobile/         mode mobile (Android), jamais utilisé par le terminal
 │   ├── mod.rs      Tab, Page, Hit, Detail, Confirm, Tip, Request, MobileUi
-│   ├── screens.rs  onglets Fonderie / Usines / Améliorer / Cosmos / Plus,
+│   ├── screens.rs  onglets Fonderie / Usines / Améliorer (dont Auto :
+│   │               les Automatismes) / Cosmos / Plus,
 │   │               fiches détail, barre native, bulles, carte d'absence ;
 │   │               Plus › Sauver : classement, synchro, export / import
 │   ├── cosmos.rs   pages du Cosmos (Événement, Défi du jour, Défis, Labo,
@@ -330,7 +332,8 @@ L'identifiant texte (`key`) doit rester **stable** : c'est lui qui est sauvegard
    éventuel, effet).
 2. Un nouvel effet : une variante de `lab::LabEffect`, appliquée dans
    `GameState` via `lab_effects` (les automatismes dans `run_lab_automation`,
-   et `is_toggleable` s'ils peuvent être mis en pause). L'écran du Laboratoire
+   et `is_toggleable` s'ils peuvent être mis en pause : ils apparaissent
+   alors d'eux-mêmes dans l'écran Automatismes, `widgets/automation.rs`). L'écran du Laboratoire
    le range dans sa section d'après l'effet (`widgets/lab.rs`, `SECTIONS`).
 
 ### Ajouter un univers parallèle

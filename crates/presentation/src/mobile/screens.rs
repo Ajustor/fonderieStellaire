@@ -34,6 +34,9 @@ pub const OPTIONS: usize = 7;
 pub const SAVE: usize = 8;
 pub const FOUNDRY: usize = 9;
 pub const ACHIEVEMENTS: usize = 18;
+pub const AUTOMATION: usize = 20;
+/// Libellé du sous-onglet des automatismes (onglet Améliorer).
+const AUTO_SUB: &str = "Auto";
 
 /// Hauteur de l'en-tête commun (titre, compteur, ressources, progression).
 pub const HEADER_H: u16 = 6;
@@ -71,6 +74,9 @@ pub fn sub_tabs(snap: &GameSnapshot, tab: Option<Tab>) -> Vec<&'static str> {
                 if !snap.constellations.is_empty() {
                     v.push("Constellations");
                 }
+            }
+            if crate::widgets::automation::unlocked(snap) {
+                v.push(AUTO_SUB);
             }
             v
         }
@@ -141,6 +147,7 @@ pub fn render(
         }
         (Tab::Foundry, _) => FOUNDRY,
         (Tab::Factories, _) => FACTORIES,
+        (Tab::Upgrade, s) if subs.get(s) == Some(&AUTO_SUB) => AUTOMATION,
         (Tab::Upgrade, 0) => UPGRADES,
         (Tab::Upgrade, 1) => ATELIER,
         (Tab::Upgrade, _) => CONSTELLATIONS,
@@ -158,6 +165,7 @@ pub fn render(
         UPGRADES => render_upgrades(buf, content, ctx, ui, m),
         ATELIER => render_atelier(buf, content, ctx, m),
         CONSTELLATIONS => render_constellations(buf, content, ctx, m),
+        AUTOMATION => render_automation(buf, content, ctx, m),
         COSMOS => render_cosmos(buf, content, ctx, m),
         _ if m.page.is_some() => {
             let page = m.page.unwrap_or(Page::Event);
@@ -1226,6 +1234,98 @@ fn render_atelier(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {
         separator(buf, r.x + 1, r.y + 3, r.width.saturating_sub(2));
     }
     scrollbar(buf, list, scroll, m.scroll_max[ATELIER]);
+}
+
+/// Automatismes : une carte par automatisme débloqué, avec son interrupteur.
+fn render_automation(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {
+    use crate::widgets::automation;
+    let items = automation::items(ctx.snap, ctx.catalog);
+    let text_w = area.width.saturating_sub(2) as usize;
+    let mut head = draw::wrap(
+        "Chacun s'active ou se met en pause seul : les autres continuent.",
+        text_w,
+    );
+    let head_color = if let Some(note) = automation::suspended_note(ctx.snap) {
+        head = draw::wrap(note, text_w);
+        theme::ORANGE
+    } else {
+        theme::MUTED
+    };
+    for (i, l) in head.iter().enumerate() {
+        draw::text(
+            buf,
+            area.x + 1,
+            area.y + i as u16,
+            l,
+            theme::fg(head_color),
+            area.right(),
+        );
+    }
+    let top = head.len() as u16 + 1;
+    let list = Rect::new(
+        area.x,
+        area.y + top,
+        area.width,
+        area.height.saturating_sub(top),
+    );
+    let body_w = list.width.saturating_sub(BUY_W + 2) as usize;
+    // Hauteur de chaque carte : le nom, toute la description, une ligne vide.
+    let cards: Vec<(Vec<String>, u16)> = items
+        .iter()
+        .map(|it| {
+            let lines = draw::wrap(&touchify(it.description), body_w.max(10));
+            let h = (1 + lines.len() as u16 + 1).max(BUTTON_H + 1);
+            (lines, h)
+        })
+        .collect();
+    let total: u16 = cards.iter().map(|(_, h)| h).sum();
+    set_scroll_max(m, AUTOMATION, total, list.height);
+    let scroll = m.scroll[AUTOMATION];
+    let mut y = 0u16;
+    for (i, (item, (lines, h))) in items.iter().zip(cards.iter()).enumerate() {
+        let offset = y;
+        y += h;
+        let Some(r) = place(list, scroll, offset, *h) else {
+            continue;
+        };
+        let (_, color) = automation::status(item);
+        // Titre court : il tient sur la bordure du bouton.
+        let status = if item.on { "● actif" } else { "○ pause" };
+        let body_right = r.right().saturating_sub(BUY_W + 1);
+        let x = draw::text(
+            buf,
+            r.x + 1,
+            r.y,
+            &format!("{} ", item.symbol),
+            theme::bold(color),
+            body_right,
+        );
+        let name_style = if item.on {
+            theme::bold(theme::TEXT)
+        } else {
+            theme::fg(theme::MUTED)
+        };
+        draw::text(buf, x, r.y, item.name, name_style, body_right);
+        for (k, l) in lines.iter().enumerate() {
+            let ly = r.y + 1 + k as u16;
+            if ly < r.bottom() {
+                draw::text(buf, r.x + 1, ly, l, theme::fg(theme::MUTED), body_right);
+            }
+        }
+        let btn = Rect::new(r.right() - BUY_W, r.y, BUY_W, BUTTON_H.min(r.height));
+        let label = if item.on { "Pause" } else { "Activer" };
+        button(
+            buf,
+            &mut m.hits,
+            m.press,
+            btn,
+            status,
+            label,
+            color,
+            Some(Hit::ToggleAutomation(i)),
+        );
+    }
+    scrollbar(buf, list, m.scroll[AUTOMATION], m.scroll_max[AUTOMATION]);
 }
 
 fn render_constellations(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) {

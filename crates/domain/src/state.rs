@@ -95,8 +95,11 @@ pub struct GameState {
     /// Fragments dépensés à l'Atelier (le bonus de production reste calculé
     /// sur le total `fragments`).
     pub fragments_spent: f64,
-    /// Automate d'achat activé (si acheté).
+    /// Automate d'achat : achat des générateurs activé (si acheté).
     pub autobuy: bool,
+    /// Automate d'achat : achat des améliorations activé (si acheté),
+    /// réglable à part des générateurs.
+    pub autobuy_upgrades: bool,
     /// Défi en cours et `play_time` de son lancement.
     pub challenge: Option<ChallengeId>,
     pub challenge_started: f64,
@@ -237,6 +240,7 @@ impl GameState {
             perks: Vec::new(),
             fragments_spent: 0.0,
             autobuy: false,
+            autobuy_upgrades: false,
             challenge: None,
             challenge_started: 0.0,
             challenges_done: Vec::new(),
@@ -446,7 +450,9 @@ impl GameState {
             }
         }
         self.fragments_spent = self.fragments_spent.min(self.fragments);
-        self.autobuy &= self.has_perk_effect(catalog, |e| matches!(e, PerkEffect::AutoBuyer));
+        let unlocked = self.autobuy_unlocked(catalog);
+        self.autobuy &= unlocked;
+        self.autobuy_upgrades &= unlocked;
         self.stardust = Stardust::new(self.stardust.value());
         self.revealed = catalog
             .generators
@@ -1148,7 +1154,7 @@ impl GameState {
         self.nova_cooldown_left = (self.nova_cooldown_left - dt).max(0.0);
         self.overheat_left = (self.overheat_left - dt).max(0.0);
         let automation = !self.rules(catalog).no_automation;
-        if self.autobuy && automation {
+        if (self.autobuy || self.autobuy_upgrades) && automation {
             self.autobuy_timer += dt;
             if self.autobuy_timer >= AUTOBUY_INTERVAL {
                 self.autobuy_timer = 0.0;
@@ -1520,7 +1526,10 @@ impl GameState {
         let effects: Vec<GenesisEffect> = self.genesis_effects(catalog).collect();
         for e in effects {
             match e {
-                GenesisEffect::AutoBuy => self.autobuy = true,
+                GenesisEffect::AutoBuy => {
+                    self.autobuy = true;
+                    self.autobuy_upgrades = true;
+                }
                 GenesisEffect::AutoSupernova => {
                     if let Some(l) = catalog
                         .lab
@@ -1772,7 +1781,9 @@ impl GameState {
         let keep_atelier = self.lab_owned_effect(catalog, LabEffect::KeepAtelier);
         if !keep_atelier {
             self.perks.iter_mut().for_each(|p| *p = false);
-            self.autobuy = self.autobuy && self.genesis_autobuy(catalog);
+            let kept = self.genesis_autobuy(catalog);
+            self.autobuy &= kept;
+            self.autobuy_upgrades &= kept;
         }
         self.constellations.iter_mut().for_each(|l| *l = 0);
         if !self.lab_owned_effect(catalog, LabEffect::KeepChallenges) {
@@ -1905,7 +1916,9 @@ impl GameState {
         self.fragments_this_run = 0.0;
         if !self.lab_owned_effect(catalog, LabEffect::KeepAtelier) {
             self.perks.iter_mut().for_each(|p| *p = false);
-            self.autobuy = self.autobuy && self.genesis_autobuy(catalog);
+            let kept = self.genesis_autobuy(catalog);
+            self.autobuy &= kept;
+            self.autobuy_upgrades &= kept;
         }
         self.constellations.iter_mut().for_each(|l| *l = 0);
         if !self.lab_owned_effect(catalog, LabEffect::KeepChallenges) {
@@ -3239,6 +3252,7 @@ impl GameState {
         events.push(DomainEvent::PerkPurchased { perk: id });
         if def.effect == PerkEffect::AutoBuyer {
             self.autobuy = true;
+            self.autobuy_upgrades = true;
             events.push(DomainEvent::AutoBuyChanged { enabled: true });
         }
         self.check_achievements(catalog, events);
@@ -3257,13 +3271,27 @@ impl GameState {
         });
     }
 
+    /// Active ou arrête l'achat automatique des améliorations (les
+    /// générateurs gardent leur propre interrupteur).
+    pub fn toggle_autobuy_upgrades(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
+        if !self.autobuy_unlocked(catalog) {
+            events.push(DomainEvent::AutoBuyLocked);
+            return;
+        }
+        self.autobuy_upgrades = !self.autobuy_upgrades;
+        self.autobuy_timer = 0.0;
+        events.push(DomainEvent::AutoBuyUpgradesChanged {
+            enabled: self.autobuy_upgrades,
+        });
+    }
+
     /// Automate : achète le générateur visible qui rapporte le plus par
     /// poussière dépensée, par lots du mode d'achat du joueur (×10 : attend
     /// d'avoir de quoi en prendre 10), au plus 10 achats par passage.
     fn run_autobuyer(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
         // Améliorations abordables d'abord, de la moins chère à la plus chère :
         // après une Supernova, le cycle repart sans [A].
-        if !self.upgrades_forbidden(catalog) {
+        if self.autobuy_upgrades && !self.upgrades_forbidden(catalog) {
             let factor = self.upgrade_cost_factor(catalog);
             let mut affordable: Vec<(UpgradeId, f64)> = catalog
                 .upgrades
@@ -3278,6 +3306,9 @@ impl GameState {
                 }
                 self.buy_upgrade(catalog, id, events);
             }
+        }
+        if !self.autobuy {
+            return;
         }
         let mode = self.autobuy_mode;
         for _ in 0..AUTOBUY_MAX_PER_TICK {
@@ -3986,6 +4017,7 @@ mod tests {
             .unwrap();
         s.perks[perk] = true;
         s.autobuy = true;
+        s.autobuy_upgrades = true;
         s.owned[0] = 30;
         s.owned[1] = 30;
         s.total_run = 1e6;
@@ -4009,6 +4041,51 @@ mod tests {
         s.tick(&c, 1.1, 0.5, &mut ev);
         assert!(s.has_upgrade(available[0].id), "la moins chère d'abord");
         assert!(!s.has_upgrade(available.last().unwrap().id));
+    }
+
+    #[test]
+    fn autobuyer_generators_and_upgrades_toggle_separately() {
+        let c = Catalog::standard();
+        let mut s = autobuying_state(&c);
+        let mut ev = Vec::new();
+        let cheapest = c
+            .upgrades
+            .iter()
+            .filter(|u| s.is_upgrade_available(&c, u.id))
+            .min_by(|a, b| a.cost.partial_cmp(&b.cost).unwrap())
+            .unwrap()
+            .id;
+        // Améliorations coupées : seuls les générateurs sont achetés.
+        s.toggle_autobuy_upgrades(&c, &mut ev);
+        assert!(!s.autobuy_upgrades && s.autobuy);
+        assert!(ev.contains(&DomainEvent::AutoBuyUpgradesChanged { enabled: false }));
+        let owned: u64 = s.owned.iter().sum();
+        s.stardust = Stardust::new(1e12);
+        s.tick(&c, 1.1, 0.5, &mut ev);
+        assert!(!s.has_upgrade(cheapest), "améliorations en pause");
+        assert!(s.owned.iter().sum::<u64>() > owned, "générateurs achetés");
+        // Générateurs coupés, améliorations relancées.
+        s.toggle_autobuy(&c, &mut ev);
+        s.toggle_autobuy_upgrades(&c, &mut ev);
+        let owned = s.owned.clone();
+        s.stardust = Stardust::new(1e15);
+        s.tick(&c, 1.1, 0.5, &mut ev);
+        assert!(s.has_upgrade(cheapest), "améliorations achetées");
+        assert_eq!(s.owned, owned, "générateurs en pause");
+    }
+
+    #[test]
+    fn upgrade_autobuy_needs_the_automaton() {
+        let (c, mut s, mut ev) = setup();
+        s.toggle_autobuy_upgrades(&c, &mut ev);
+        assert_eq!(ev, [DomainEvent::AutoBuyLocked]);
+        assert!(!s.autobuy_upgrades);
+        s.fragments = 5.0;
+        s.buy_perk(&c, perk(&c, "perk_auto"), &mut ev);
+        assert!(
+            s.autobuy && s.autobuy_upgrades,
+            "l'achat de l'automate active les deux"
+        );
     }
 
     #[test]

@@ -1,5 +1,19 @@
 # Journal des versions
 
+## v0.31.0 — Automatismes à la carte
+
+### Nouveautés
+- **Écran Automatismes** : tous les automatismes débloqués au même endroit,
+  chacun activé ou mis en pause sans toucher aux autres — achat des
+  générateurs, achat des améliorations, Filet à comètes, Constellations,
+  Supernova, Big Crunch et Big Bang automatiques, pilote des flottes. Sur
+  ordinateur : touche **[U]** (ou l'onglet « Automatismes »), [↑↓] puis
+  [Entrée]. Sur Android : onglet **Améliorer › Auto**, un bouton par
+  automatisme.
+- **L'automate se règle en deux** : l'achat des améliorations peut être mis
+  en pause tout en laissant l'achat des générateurs tourner (et inversement).
+  [T] et le bouton « Auto » des Usines gardent la main sur les générateurs.
+
 ## v0.30.1 — QR code en bas à gauche
 
 ### Améliorations

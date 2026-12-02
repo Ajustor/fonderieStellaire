@@ -2228,3 +2228,58 @@ fn an_auto_clicker_is_noted_but_a_human_is_not() {
     let text = render(&mut app, 120, 36);
     assert!(text.contains("La fonderie surchauffe"), "{text}");
 }
+
+#[test]
+fn automations_screen_toggles_each_one_separately() {
+    // Sans automatisme : l'écran n'est pas proposé.
+    let mut app = game_app();
+    app.on_intent(Intent::Automation);
+    app.set_time(103.0);
+    let text = render(&mut app, 100, 30);
+    assert!(!text.contains("AUTOMATISMES"), "{text}");
+
+    let mut save = advanced_save();
+    save.perks = vec!["perk_auto".into()];
+    save.autobuy = true;
+    save.crunches = 10;
+    save.lab = vec!["lab_comet_net".into(), "lab_autonova".into()];
+    let mut app = app_with(Some(save));
+    app.set_time(100.0);
+    app.enter_game_now();
+    app.update(0.033);
+    let _ = render(&mut app, 100, 30);
+    app.on_intent(Intent::Automation);
+    app.set_time(101.0);
+    let text = render(&mut app, 100, 30);
+    println!("{text}");
+    assert!(text.contains("AUTOMATISMES"), "{text}");
+    for name in [
+        "Achat des générateurs",
+        "Achat des améliorations",
+        "Filet à comètes",
+        "Supernova automatique",
+    ] {
+        assert!(text.contains(name), "{name} :\n{text}");
+    }
+    // La 2e ligne (améliorations) en pause, le reste tourne.
+    app.on_intent(Intent::Down);
+    app.on_intent(Intent::Buy);
+    app.update(0.033);
+    let snap = app.snapshot();
+    assert!(snap.autobuy && !snap.autobuy_upgrades);
+    // La 4e (Supernova automatique) en pause, le filet reste actif.
+    app.on_intent(Intent::Down);
+    app.on_intent(Intent::Down);
+    app.on_intent(Intent::Buy);
+    app.update(0.033);
+    let snap = app.snapshot();
+    let paused: Vec<bool> = snap
+        .lab
+        .iter()
+        .filter(|l| l.done)
+        .map(|l| l.paused)
+        .collect();
+    assert_eq!(paused, [false, true], "{:?}", snap.lab);
+    let text = render(&mut app, 100, 30);
+    assert_eq!(text.matches("○ en pause").count(), 2, "{text}");
+}

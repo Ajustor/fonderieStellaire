@@ -223,7 +223,7 @@ pub fn lines(ctx: &Ctx) -> Vec<(String, Style)> {
         "✦ Nouvelle Genèse [G] (après l'Éveil du Cosmos) : toute la partie recommence contre des Étincelles (30, +1 par Clé, +1 par 2 mégastructures, +1 par 10 chiffres de poussière). Chaque Genèse multiplie la production par 10, les fragments par 2 et raccourcit les attentes de 10 %. L'Arbre de la Genèse, dans la Cosmogonie, garde automates, carte, reliques et Clés d'une partie à l'autre.".into(),
         "✧ Défi du jour [J] (Acte IV) : dix minutes dans un univers de poche, avec deux règles tirées de la date (les mêmes pour tous). Le premier défi du jour rapporte de la matière exotique ; le code de score se partage.".into(),
         "○ Hors-ligne : ta fonderie produit à 50 % pendant ton absence (12 h max).".into(),
-        "· Raccourcis : [A] tout acheter · [T] automate · [PgUp]/[PgDn] journal.".into(),
+        "· Raccourcis : [A] tout acheter · [T] automate · [U] automatismes · [PgUp]/[PgDn] journal.".into(),
         "· Sauvegarde automatique toutes les 30 s et en quittant.".into(),
     ];
     for m in mechanics {

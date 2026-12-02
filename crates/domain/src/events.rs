@@ -117,6 +117,10 @@ pub enum DomainEvent {
     AutoBuyChanged {
         enabled: bool,
     },
+    /// L'achat automatique des améliorations a été activé ou arrêté.
+    AutoBuyUpgradesChanged {
+        enabled: bool,
+    },
     /// Automate demandé sans l'avoir acheté à l'Atelier.
     AutoBuyLocked,
     /// Une comète noire ratée a volé de la poussière.

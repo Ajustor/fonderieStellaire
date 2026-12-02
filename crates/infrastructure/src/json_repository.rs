@@ -45,6 +45,7 @@ struct SaveFile {
     perks: Vec<String>,
     fragments_spent: f64,
     autobuy: bool,
+    autobuy_upgrades: Option<bool>,
     /// Niveaux de Constellations : { "const_forge": 3, … }.
     constellations: BTreeMap<String, u32>,
     challenge: String,
@@ -144,6 +145,7 @@ impl From<&SaveData> for SaveFile {
             perks: d.perks.clone(),
             fragments_spent: d.fragments_spent,
             autobuy: d.autobuy,
+            autobuy_upgrades: d.autobuy_upgrades,
             constellations: d.constellations.iter().cloned().collect(),
             challenge: d.challenge.clone(),
             challenge_started: d.challenge_started,
@@ -244,6 +246,7 @@ impl From<SaveFile> for SaveData {
             perks: f.perks,
             fragments_spent: f.fragments_spent,
             autobuy: f.autobuy,
+            autobuy_upgrades: f.autobuy_upgrades,
             constellations: f.constellations.into_iter().collect(),
             challenge: f.challenge,
             challenge_started: f.challenge_started,

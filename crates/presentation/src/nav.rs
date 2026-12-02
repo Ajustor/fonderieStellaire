@@ -35,6 +35,7 @@ impl Group {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenId {
     Foundry,
+    Automation,
     Shop,
     Challenges,
     Lab,
@@ -50,8 +51,9 @@ pub enum ScreenId {
 }
 
 /// Ordre de la barre (et de `Tab`).
-pub const ALL: [ScreenId; 13] = [
+pub const ALL: [ScreenId; 14] = [
     ScreenId::Foundry,
+    ScreenId::Automation,
     ScreenId::Shop,
     ScreenId::Challenges,
     ScreenId::Lab,
@@ -70,6 +72,7 @@ impl ScreenId {
     pub fn name(self) -> &'static str {
         match self {
             ScreenId::Foundry => "Fonderie",
+            ScreenId::Automation => "Automatismes",
             ScreenId::Shop => "Atelier",
             ScreenId::Challenges => "Défis",
             ScreenId::Lab => "Laboratoire",
@@ -89,6 +92,7 @@ impl ScreenId {
     pub fn short(self) -> &'static str {
         match self {
             ScreenId::Lab => "Labo",
+            ScreenId::Automation => "Auto",
             ScreenId::Cosmogony => "Cosmo",
             ScreenId::StarMap => "Carte",
             ScreenId::Mega => "Méga",
@@ -102,6 +106,7 @@ impl ScreenId {
     pub fn key(self) -> Option<char> {
         Some(match self {
             ScreenId::Foundry | ScreenId::Leaderboard => return None,
+            ScreenId::Automation => 'U',
             ScreenId::Shop => 'E',
             ScreenId::Challenges => 'D',
             ScreenId::Lab => 'L',
@@ -118,7 +123,7 @@ impl ScreenId {
 
     pub fn group(self) -> Group {
         match self {
-            ScreenId::Foundry => Group::Foundry,
+            ScreenId::Foundry | ScreenId::Automation => Group::Foundry,
             ScreenId::Shop | ScreenId::Challenges | ScreenId::Lab | ScreenId::Universes => {
                 Group::Prestige
             }
@@ -135,6 +140,7 @@ impl ScreenId {
     pub fn blurb(self) -> &'static str {
         match self {
             ScreenId::Foundry => "Générateurs, améliorations et récolte",
+            ScreenId::Automation => "Chaque automatisme, actif ou en pause",
             ScreenId::Shop => "Bonus permanents payés en fragments",
             ScreenId::Challenges => "Un cycle contraint, une récompense",
             ScreenId::Lab => "Recherches payées en matière noire",
@@ -157,6 +163,7 @@ impl ScreenId {
             ScreenId::Shop => snap.supernovas > 0 || snap.fragments > 0.0 || snap.crunches > 0,
             ScreenId::Challenges => snap.challenges.iter().any(|c| c.unlocked),
             ScreenId::Lab => snap.lab_unlocked,
+            ScreenId::Automation => crate::widgets::automation::unlocked(snap),
             ScreenId::Cosmogony => snap.universes_unlocked,
             ScreenId::Universes => snap.universes_unlocked,
             ScreenId::StarMap | ScreenId::Relics => snap.starmap_unlocked,
@@ -172,6 +179,7 @@ impl ScreenId {
     fn intent(self) -> Option<Intent> {
         Some(match self {
             ScreenId::Foundry | ScreenId::Leaderboard => return None,
+            ScreenId::Automation => Intent::Automation,
             ScreenId::Shop => Intent::Shop,
             ScreenId::Challenges => Intent::Challenges,
             ScreenId::Lab => Intent::Lab,
@@ -241,6 +249,8 @@ impl App {
             ScreenId::Challenges
         } else if open(&ui.lab) {
             ScreenId::Lab
+        } else if open(&ui.automation) {
+            ScreenId::Automation
         } else if open(&ui.daily) {
             ScreenId::Daily
         } else if open(&ui.mega) {
@@ -282,6 +292,7 @@ impl App {
         ui.shop = None;
         ui.challenges = None;
         ui.lab = None;
+        ui.automation = None;
         ui.daily = None;
         ui.mega = None;
         ui.relics = None;

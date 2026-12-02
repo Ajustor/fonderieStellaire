@@ -364,6 +364,9 @@ impl GameService {
             Command::BuyAllUpgrades => self.state.buy_all_upgrades(&self.catalog, &mut ev),
             Command::BuyPerk(id) => self.state.buy_perk(&self.catalog, id, &mut ev),
             Command::ToggleAutoBuy => self.state.toggle_autobuy(&self.catalog, &mut ev),
+            Command::ToggleAutoBuyUpgrades => {
+                self.state.toggle_autobuy_upgrades(&self.catalog, &mut ev)
+            }
             Command::StartChallenge(id) => self.state.start_challenge(&self.catalog, id, &mut ev),
             Command::AbandonChallenge => self.state.abandon_challenge(&self.catalog, &mut ev),
             Command::BigCrunch => self.state.big_crunch(&self.catalog, &mut ev),
@@ -581,6 +584,8 @@ impl GameService {
         snap.fragments_spendable = st.fragments_spendable();
         snap.autobuy_unlocked = st.autobuy_unlocked(c);
         snap.autobuy = st.autobuy;
+        snap.autobuy_upgrades = st.autobuy_upgrades;
+        snap.automation_suspended = st.rules(c).no_automation;
         snap.perks.clear();
         let perk_factor = st.perk_cost_factor(c);
         let sealed = st.rules(c).no_atelier;
@@ -656,6 +661,7 @@ impl GameService {
                 id: l.id,
                 done: st.lab_done(l.id),
                 paused: st.lab_is_paused(l.id),
+                toggleable: l.effect.is_toggleable(),
                 available: st.can_research(c, l.id),
                 blocked: l
                     .requires

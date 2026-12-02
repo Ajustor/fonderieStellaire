@@ -489,6 +489,7 @@ impl App {
                 }
             }
             Hit::ToggleAutoBuy => self.command(Command::ToggleAutoBuy),
+            Hit::ToggleAutomation(i) => self.toggle_automation(i),
             Hit::BuyAllUpgrades => self.command(Command::BuyAllUpgrades),
             Hit::ToggleProduction => {
                 if let Some(m) = self.mobile_mut() {

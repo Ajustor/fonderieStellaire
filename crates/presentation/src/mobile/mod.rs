@@ -82,6 +82,8 @@ pub enum Hit {
     BuyConstellation(ConstellationId),
     SetBuyMode(BuyMode),
     ToggleAutoBuy,
+    /// Automatisme n° N de la page Automatismes (activer / mettre en pause).
+    ToggleAutomation(usize),
     BuyAllUpgrades,
     ToggleProduction,
     SubTab(usize),
@@ -293,7 +295,7 @@ pub struct Press {
 }
 
 /// Nombre d'écrans défilants (un défilement mémorisé par écran).
-pub const SCREENS: usize = 20;
+pub const SCREENS: usize = 21;
 
 /// État visuel du mode mobile.
 #[derive(Debug, Default)]
