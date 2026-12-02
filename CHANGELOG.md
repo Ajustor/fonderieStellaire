@@ -1,5 +1,13 @@
 # Journal des versions
 
+## v0.31.1 — Classement remis d'aplomb
+
+### Corrections
+- **Classement en ligne** : la colonne Prestiges écrasait les pseudos (coupés
+  en plein mot) et poussait « Temps de jeu » hors du cadre. Le premier palier
+  reste en gras, les autres passent dessous en petit ; sur téléphone, seul le
+  premier s'affiche et le tableau tient dans l'écran.
+
 ## v0.31.0 — Automatismes à la carte
 
 ### Nouveautés

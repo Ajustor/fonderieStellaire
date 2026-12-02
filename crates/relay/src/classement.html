@@ -49,7 +49,7 @@
   tr.top1 td.rank { color: var(--gold); }
   tr.top2 td.rank { color: #c9d1e8; }
   tr.top3 td.rank { color: #e0a36b; }
-  td.pseudo { color: var(--text); font-weight: 600; white-space: normal; word-break: break-word; }
+  td.pseudo { color: var(--text); font-weight: 600; }
   tr.mine td { background: color-mix(in srgb, var(--gold) 12%, transparent); }
   tr.mine td.pseudo { color: var(--gold); }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -57,8 +57,9 @@
   .act { color: var(--cyan); }
   .act.done { color: var(--pink); }
   .platform { color: var(--muted); font-size: 12px; }
-  .prestige { color: var(--muted); white-space: nowrap; }
-  .prestige b { color: var(--text); font-weight: 600; }
+  td.prestige { white-space: normal; line-height: 1.35; }
+  .prestige b { color: var(--text); font-weight: 600; white-space: nowrap; }
+  .prestige .sub { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; }
   .bar-wrap { display: inline-block; width: 70px; height: 6px; background: var(--line); border-radius: 3px; vertical-align: middle; margin-right: 6px; }
   .bar-fill { display: block; height: 100%; background: var(--green); border-radius: 3px; }
   .empty, .error { padding: 28px 16px; text-align: center; color: var(--muted); }
@@ -72,8 +73,9 @@
   nav .links a { color: var(--muted); text-decoration: none; }
   nav .links a:hover, nav .links a[aria-current] { color: var(--text); }
   @media (max-width: 640px) {
-    .hide-sm { display: none; }
-    th, td { padding: 8px; }
+    .hide-sm, .prestige .sub { display: none; }
+    th, td { padding: 8px 6px; }
+    .bar-wrap { width: 36px; }
   }
 </style>
 </head>
@@ -143,8 +145,8 @@
   };
   const score = (v) => big(Math.log10(Math.max(v, 1)));
   // Prestiges en clair, du plus fort au plus faible (l'ordre du classement) :
-  // le premier, celui qui départage, en évidence ; les autres masqués sur
-  // petit écran.
+  // le premier, celui qui départage, en évidence ; les autres en dessous,
+  // en petit (masqués sur petit écran).
   const prestige = (e) => {
     const n = (v) => Number(v || 0).toLocaleString("fr-FR");
     const parts = [
@@ -154,7 +156,7 @@
     ].filter(([v]) => v > 0).map(([v, f]) => f(v));
     if (!parts.length) return "—";
     const [first, ...rest] = parts;
-    return `<b>${first}</b>${rest.length ? `<span class="hide-sm"> · ${rest.join(" · ")}</span>` : ""}`;
+    return `<b>${first}</b>${rest.length ? `<span class="sub hide-sm">${rest.join(" · ")}</span>` : ""}`;
   };
 
   function row(e, kind) {
