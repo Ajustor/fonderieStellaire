@@ -1,6 +1,6 @@
 # Journal des versions
 
-## À venir — Particules sous contrôle
+## v0.30.3 — Particules sous contrôle
 
 ### Équilibrage
 - **Particules primordiales** : chacune multiplie toujours la production par
