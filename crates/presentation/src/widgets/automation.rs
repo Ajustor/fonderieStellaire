@@ -27,6 +27,9 @@ pub struct AutoItem {
     /// D'où il vient (Atelier, Laboratoire, Carte stellaire).
     pub source: &'static str,
     pub on: bool,
+    /// Le défi ou l'univers en cours l'empêche de tourner : il reste réglé
+    /// mais attend, sans tenter d'achat.
+    pub blocked: bool,
     /// Commande qui l'active ou le met en pause.
     pub toggle: Command,
 }
@@ -41,6 +44,7 @@ pub fn unlocked(snap: &GameSnapshot) -> bool {
 /// Automatismes débloqués, dans l'ordre du cycle de jeu.
 pub fn items(snap: &GameSnapshot, catalog: &Catalog) -> Vec<AutoItem> {
     let mut v = Vec::new();
+    let off = snap.automation_suspended;
     if snap.autobuy_unlocked {
         v.push(AutoItem {
             symbol: '⚙',
@@ -48,6 +52,7 @@ pub fn items(snap: &GameSnapshot, catalog: &Catalog) -> Vec<AutoItem> {
             description: "Achète chaque seconde le générateur le plus rentable, par lots du mode d'achat. Il fait aussi tourner les automatismes pendant l'absence (avec la Supernova automatique).",
             source: "Atelier",
             on: snap.autobuy,
+            blocked: off,
             toggle: Command::ToggleAutoBuy,
         });
         v.push(AutoItem {
@@ -57,6 +62,7 @@ pub fn items(snap: &GameSnapshot, catalog: &Catalog) -> Vec<AutoItem> {
                 "Achète chaque seconde les améliorations abordables, la moins chère d'abord.",
             source: "Atelier",
             on: snap.autobuy_upgrades,
+            blocked: off || snap.upgrades_forbidden,
             toggle: Command::ToggleAutoBuyUpgrades,
         });
     }
@@ -70,6 +76,8 @@ pub fn items(snap: &GameSnapshot, catalog: &Catalog) -> Vec<AutoItem> {
             description: def.description,
             source: "Laboratoire",
             on: !lab.paused,
+            blocked: off
+                || (snap.atelier_sealed && def.effect == domain::LabEffect::AutoConstellations),
             toggle: Command::ToggleLab(lab.id),
         });
     }
@@ -80,6 +88,7 @@ pub fn items(snap: &GameSnapshot, catalog: &Catalog) -> Vec<AutoItem> {
             description: "Envoie les flottes libres : explore d'abord, puis prospecte le système exploré le plus dangereux.",
             source: "Carte stellaire",
             on: snap.auto_fleets,
+            blocked: false,
             toggle: Command::ToggleAutoFleets,
         });
     }
@@ -88,7 +97,9 @@ pub fn items(snap: &GameSnapshot, catalog: &Catalog) -> Vec<AutoItem> {
 
 /// État affiché d'un automatisme.
 pub fn status(item: &AutoItem) -> (&'static str, Rgb) {
-    if item.on {
+    if item.on && item.blocked {
+        ("◌ bloqué", theme::ORANGE)
+    } else if item.on {
         ("● actif", theme::GREEN)
     } else {
         ("○ en pause", theme::GREY)
@@ -246,6 +257,14 @@ pub(crate) fn detail_lines(item: &AutoItem, width: usize) -> Vec<(String, ratatu
     } else {
         "activer"
     };
+    if item.on && item.blocked {
+        for l in draw::wrap(
+            "Bloqué par le défi ou l'univers en cours : il attend, sans rien tenter.",
+            width,
+        ) {
+            out.push((l, theme::fg(theme::ORANGE)));
+        }
+    }
     let hint = format!("{} · [Entrée] {what}", item.source);
     for l in draw::wrap(&hint, width) {
         out.push((l, theme::bold(theme::MUTED)));
@@ -273,5 +292,21 @@ mod tests {
             items(&snap, &c).last().unwrap().toggle,
             Command::ToggleAutoFleets
         );
+    }
+
+    #[test]
+    fn blocked_automations_say_so() {
+        let c = Catalog::standard();
+        let snap = GameSnapshot {
+            autobuy_unlocked: true,
+            autobuy: true,
+            autobuy_upgrades: true,
+            upgrades_forbidden: true,
+            ..GameSnapshot::default()
+        };
+        let list = items(&snap, &c);
+        assert!(!list[0].blocked && list[1].blocked);
+        assert_eq!(status(&list[0]).0, "● actif");
+        assert_eq!(status(&list[1]).0, "◌ bloqué");
     }
 }

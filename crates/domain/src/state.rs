@@ -3079,7 +3079,11 @@ impl GameState {
 
     /// Automatismes du Laboratoire (une fois par seconde).
     fn run_lab_automation(&mut self, catalog: &Catalog, events: &mut Vec<DomainEvent>) {
-        if self.lab_active(catalog, LabEffect::AutoConstellations) {
+        // Atelier scellé : l'automatisme attend sans tenter d'achat (chaque
+        // échec deviendrait une notification « achat impossible »).
+        if self.lab_active(catalog, LabEffect::AutoConstellations)
+            && !self.rules(catalog).no_atelier
+        {
             for _ in 0..20 {
                 let next = catalog
                     .constellations
@@ -3088,9 +3092,11 @@ impl GameState {
                     .map(|c| (c.id, c.cost_at(self.constellation_level(c.id))))
                     .filter(|&(_, cost)| self.fragments_spendable() + 1e-9 >= cost)
                     .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-                match next {
-                    Some((id, _)) => self.buy_constellation(catalog, id, events),
-                    None => break,
+                let Some((id, _)) = next else { break };
+                let before = self.constellation_level(id);
+                self.buy_constellation(catalog, id, events);
+                if self.constellation_level(id) == before {
+                    break;
                 }
             }
         }
@@ -4372,6 +4378,28 @@ mod tests {
         let owned = s.owned.clone();
         s.tick(&c, 3.0, 0.5, &mut ev);
         assert_eq!(s.owned, owned, "aucun achat automatique");
+    }
+
+    #[test]
+    fn sealed_workshop_mutes_auto_constellations() {
+        let c = Catalog::standard();
+        let mut s = autobuying_state(&c);
+        let mut ev = Vec::new();
+        s.lab[lab(&c, "lab_autoconst").index()] = true;
+        s.fragments = 1e9;
+        // Atelier scellé : l'automatisme attend, sans annoncer d'échec.
+        s.universe = universe(&c, "sealed");
+        s.tick(&c, 3.0, 0.5, &mut ev);
+        assert_eq!(s.constellation_levels_total(), 0);
+        assert!(
+            !ev.iter().any(|e| matches!(
+                e,
+                DomainEvent::PurchaseFailed {
+                    target: PurchaseTarget::Constellation(_)
+                }
+            )),
+            "aucune notification d'achat impossible"
+        );
     }
 
     #[test]

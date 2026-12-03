@@ -1288,9 +1288,9 @@ fn render_automation(buf: &mut Buffer, area: Rect, ctx: &Ctx, m: &mut MobileUi) 
         let Some(r) = place(list, scroll, offset, *h) else {
             continue;
         };
-        let (_, color) = automation::status(item);
+        let (long, color) = automation::status(item);
         // Titre court : il tient sur la bordure du bouton.
-        let status = if item.on { "● actif" } else { "○ pause" };
+        let status = if !item.on { "○ pause" } else { long };
         let body_right = r.right().saturating_sub(BUY_W + 1);
         let x = draw::text(
             buf,

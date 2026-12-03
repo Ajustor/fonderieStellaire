@@ -589,6 +589,7 @@ impl GameService {
         snap.perks.clear();
         let perk_factor = st.perk_cost_factor(c);
         let sealed = st.rules(c).no_atelier;
+        snap.atelier_sealed = sealed;
         snap.perks.extend(c.perks.iter().map(|p| {
             let cost = p.cost * perk_factor;
             PerkView {
@@ -609,7 +610,7 @@ impl GameService {
                 id: k.id,
                 level,
                 cost,
-                affordable: !maxed && st.fragments_spendable() + 1e-9 >= cost,
+                affordable: !sealed && !maxed && st.fragments_spendable() + 1e-9 >= cost,
                 maxed,
             }
         }));

@@ -1,5 +1,18 @@
 # Journal des versions
 
+## v0.31.2 — Automatismes au calme pendant les défis
+
+### Corrections
+- **Plus de rafales d'« achat impossible »** : quand l'Atelier est scellé
+  (univers ou défi du jour), les Constellations automatiques attendent au
+  lieu de tenter le même achat jusqu'à 20 fois par seconde. Dans tous les
+  cas, un automatisme s'arrête au premier échec.
+- **Écran Automatismes** : un automatisme activé mais empêché par le défi ou
+  l'univers en cours s'affiche « ◌ bloqué » en orange (terminal et Android).
+  Il reste réglé et repart tout seul ensuite.
+- **Constellations** : elles ne sont plus surlignées comme achetables quand
+  l'Atelier est scellé.
+
 ## v0.31.1 — Classement remis d'aplomb
 
 ### Corrections

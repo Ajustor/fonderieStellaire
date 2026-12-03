@@ -321,6 +321,8 @@ pub struct GameSnapshot {
     pub autobuy_upgrades: bool,
     /// L'univers en cours interdit les automatismes (« Silence »).
     pub automation_suspended: bool,
+    /// Atelier et Constellations scellés (univers ou défi du jour).
+    pub atelier_sealed: bool,
     pub next_upgrade: Option<NextUpgradeView>,
     pub progress: ProgressView,
     /// Big Bang et particules primordiales.
