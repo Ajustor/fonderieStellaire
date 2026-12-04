@@ -860,8 +860,8 @@ impl App {
         let dt = real_dt.clamp(0.0, 0.25);
         self.dt = dt;
         self.update_audio_power();
-        // Option mobile : les annonces masquent les boutons, on peut les taire.
-        self.toasts.quiet = self.mobile.is_some() && self.snap.quiet_toasts;
+        // Les annonces (achats, déblocages) peuvent se taire, sur PC comme sur mobile.
+        self.toasts.quiet = self.snap.quiet_toasts;
         let now = self.now;
         match self.screen {
             Screen::Title => {
@@ -1326,6 +1326,9 @@ impl App {
                         2 => self.command(Command::ToggleReducedEffects),
                         crate::widgets::options::SOUND_ITEM => self.command(Command::ToggleSound),
                         crate::widgets::options::VOLUME_ITEM => self.command(Command::CycleVolume),
+                        crate::widgets::options::NOTIFICATIONS_ITEM => {
+                            self.command(Command::ToggleQuietToasts)
+                        }
                         crate::widgets::options::SYNC_ITEM => self.open_sync_view(),
                         crate::widgets::options::LEADERBOARD_ITEM => self.open_leaderboard(),
                         _ if self.ui.options_armed => {
@@ -2462,7 +2465,7 @@ impl App {
                 self.toasts.push(now, theme::CYAN, "Rappels", msg);
             }
             GameEvent::QuietToastsChanged(quiet) => {
-                self.toasts.quiet = quiet && self.mobile.is_some();
+                self.toasts.quiet = quiet;
                 let msg = if quiet {
                     "Achats et déblocages ne s'affichent plus à l'écran"
                 } else {

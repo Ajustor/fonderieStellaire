@@ -1,5 +1,15 @@
 # Journal des versions
 
+## v0.31.3 — Notifications discrètes aussi sur ordinateur
+
+### Nouveautés
+- **Masquer les notifications sur ordinateur** : Options ([O]) ›
+  Notifications, Entrée pour passer de « toutes » à « alertes seules ». Les
+  annonces d'achats, de déblocages et de succès ne s'empilent plus en haut à
+  droite ; les alertes et les explications restent, et le journal garde
+  tout. Sur Android, c'était déjà possible : Plus › Options › Notifications.
+  Le réglage est sauvegardé avec la partie.
+
 ## v0.31.2 — Automatismes au calme pendant les défis
 
 ### Corrections

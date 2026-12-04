@@ -1,4 +1,4 @@
-//! Options (touche O dans la fonderie) : images par seconde, effets réduits, emplacement de la
+//! Options (touche O dans la fonderie) : images par seconde, effets réduits, notifications, emplacement de la
 //! sauvegarde, et « Recommencer une nouvelle partie » (double confirmation).
 //! Plus l'animation d'effacement qui suit la confirmation.
 
@@ -16,17 +16,19 @@ use crate::theme;
 use crate::ui::Popup;
 
 /// Nombre de lignes réglables.
-pub const ITEMS: usize = 8;
+pub const ITEMS: usize = 9;
 /// Ligne « Sons ».
 pub const SOUND_ITEM: usize = 3;
 /// Ligne « Volume des sons ».
 pub const VOLUME_ITEM: usize = 4;
-/// Ligne « Recommencer une nouvelle partie ».
-pub const RESET_ITEM: usize = 7;
+/// Ligne « Notifications » (annonces d'achats et de déblocages).
+pub const NOTIFICATIONS_ITEM: usize = 5;
 /// Ligne « Synchronisation ».
-pub const SYNC_ITEM: usize = 5;
+pub const SYNC_ITEM: usize = 6;
 /// Ligne « Classement ».
-pub const LEADERBOARD_ITEM: usize = 6;
+pub const LEADERBOARD_ITEM: usize = 7;
+/// Ligne « Recommencer une nouvelle partie ».
+pub const RESET_ITEM: usize = 8;
 /// Durée de l'effacement ; la nouvelle partie commence à la fin.
 pub const WIPE_DURATION: f64 = 2.6;
 const EMBER: Rgb = Rgb(255, 110, 60);
@@ -78,6 +80,16 @@ pub fn render(
             theme::CYAN,
         ),
         ("Volume des sons", format!("{} %", snap.volume), theme::CYAN),
+        (
+            "Notifications",
+            if snap.quiet_toasts {
+                "alertes seules"
+            } else {
+                "toutes"
+            }
+            .to_string(),
+            theme::CYAN,
+        ),
         ("Synchronisation", info.sync.to_string(), theme::CYAN),
         ("Classement", info.leaderboard.to_string(), theme::GOLD),
         (
@@ -92,6 +104,7 @@ pub fn render(
         2 => "Moins de secousses, de flashs et de nébuleuses animées. Raccourci : [F].".to_string(),
         SOUND_ITEM => "Petits sons à la récolte, aux achats, aux paliers et succès, aux comètes et à la Supernova. Générés par le jeu, sans fichier audio.".to_string(),
         VOLUME_ITEM => "20, 40, 60, 80 ou 100 %.".to_string(),
+        NOTIFICATIONS_ITEM => "Les annonces d'achats, de déblocages et de succès qui s'empilent en haut à droite. Masquées, il ne reste que les alertes et les explications ; le journal garde tout.".to_string(),
         SYNC_ITEM => "La même partie sur ton ordinateur et ton téléphone, sans compte : un code de lien (QR code) les relie. Entrée pour l'afficher.".to_string(),
         LEADERBOARD_ITEM => "Les meilleures fonderies et le Défi du jour. Pour y apparaître : synchronise ta partie et choisis un pseudo (facultatif). Entrée pour l'afficher.".to_string(),
         _ if armed => "ATTENTION : Entrée de nouveau pour TOUT effacer (fragments, Big Crunch, Laboratoire, Clés, particules, succès), aussi sur tes appareils synchronisés. C'est définitif. [Échap] pour annuler.".to_string(),

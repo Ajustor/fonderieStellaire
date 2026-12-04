@@ -1039,6 +1039,13 @@ fn options_and_new_game_with_double_confirmation() {
     app.on_intent(Intent::Buy);
     assert_eq!(app.snapshot().volume, 80);
     assert!(render(&mut app, 100, 30).contains("80 %"));
+    // Notifications : les annonces d'achats et de déblocages se taisent.
+    assert!(!app.snapshot().quiet_toasts);
+    app.on_intent(Intent::Down);
+    app.on_intent(Intent::Buy);
+    app.update(0.033);
+    assert!(app.snapshot().quiet_toasts);
+    assert!(render(&mut app, 100, 30).contains("alertes seules"));
     app.on_intent(Intent::Down);
     app.on_intent(Intent::Buy);
     assert!(!render(&mut app, 100, 30).contains("SYNCHRONISATION"));
@@ -1088,6 +1095,7 @@ fn options_and_new_game_with_double_confirmation() {
         !snap.sound_on && snap.volume == 80,
         "réglages des sons gardés"
     );
+    assert!(snap.quiet_toasts, "notifications toujours masquées");
 }
 
 #[test]
@@ -2282,4 +2290,36 @@ fn automations_screen_toggles_each_one_separately() {
     assert_eq!(paused, [false, true], "{:?}", snap.lab);
     let text = render(&mut app, 100, 30);
     assert_eq!(text.matches("○ en pause").count(), 2, "{text}");
+}
+
+/// Achète le premier générateur d'une partie neuve sur PC et renvoie l'écran.
+fn pc_first_purchase_screen(quiet: bool) -> String {
+    let save = SaveData {
+        version: application::SAVE_VERSION,
+        stardust: 1_000.0,
+        quiet_toasts: quiet,
+        ..SaveData::default()
+    };
+    let mut app = app_with(Some(save));
+    app.set_time(100.0);
+    app.enter_game_now();
+    app.update(0.033);
+    let _ = render(&mut app, 100, 30);
+    app.on_intent(Intent::Buy);
+    // Les succès sont vérifiés à intervalle régulier.
+    for i in 0..8 {
+        app.set_time(100.0 + 0.25 * (i + 1) as f64);
+        app.update(0.25);
+    }
+    render(&mut app, 100, 30)
+}
+
+#[test]
+fn pc_purchase_and_unlock_notifications_can_be_hidden() {
+    let loud = pc_first_purchase_screen(false);
+    assert!(loud.contains("Succès débloqué"), "{loud}");
+    let quiet = pc_first_purchase_screen(true);
+    assert!(!quiet.contains("Succès débloqué"), "{quiet}");
+    // Le journal, lui, garde tout.
+    assert!(quiet.contains("Succès :"), "{quiet}");
 }
